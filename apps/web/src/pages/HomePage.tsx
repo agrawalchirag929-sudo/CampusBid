@@ -51,15 +51,15 @@ export function HomePage() {
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
               className="rounded-full bg-[#f0cd83] px-6 py-3 font-bold text-ink transition hover:bg-white"
-              to="/signup"
+              to="/auctions"
             >
-              Get your campus pass
+              Browse auctions
             </Link>
             <Link
               className="rounded-full border border-paper/30 px-6 py-3 font-semibold text-paper transition hover:bg-paper/10"
-              to="/login"
+              to="/signup"
             >
-              I already belong
+              Join campus
             </Link>
           </div>
         </div>

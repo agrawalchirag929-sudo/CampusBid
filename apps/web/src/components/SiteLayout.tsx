@@ -64,22 +64,22 @@ export function SiteLayout() {
 
           <nav
             aria-label="Main navigation"
-            className="flex items-center gap-2 sm:gap-5"
+            className="flex flex-wrap items-center justify-end gap-2 sm:gap-5"
           >
             <Link
-              className="hidden text-sm font-semibold hover:text-clay sm:inline"
-              to="/"
+              className="rounded-full px-2 py-2 text-xs font-semibold hover:text-clay sm:px-0 sm:text-sm"
+              to="/auctions"
             >
-              Auctions
+              Browse
             </Link>
             {user ? (
               <>
                 {roles.includes('SELLER') && (
                   <Link
-                    className="hidden text-sm font-semibold hover:text-clay sm:inline"
-                    to="/me#selling"
+                    className="rounded-full px-2 py-2 text-xs font-semibold hover:text-clay sm:px-0 sm:text-sm"
+                    to="/auctions/new"
                   >
-                    Seller desk
+                    Sell
                   </Link>
                 )}
                 {roles.includes('ADMIN') && (
@@ -91,13 +91,13 @@ export function SiteLayout() {
                   </Link>
                 )}
                 <Link
-                  className="rounded-full border border-ink/20 px-3 py-2 text-sm font-semibold hover:bg-ink/5 dark:border-paper/20 dark:hover:bg-paper/10"
+                  className="rounded-full border border-ink/20 px-3 py-2 text-xs font-semibold hover:bg-ink/5 dark:border-paper/20 dark:hover:bg-paper/10 sm:text-sm"
                   to="/me"
                 >
                   My account
                 </Link>
                 <button
-                  className="hidden text-sm font-semibold opacity-75 hover:opacity-100 sm:inline"
+                  className="rounded-full px-2 py-2 text-xs font-semibold opacity-75 hover:opacity-100 sm:px-0 sm:text-sm"
                   onClick={() => void handleLogout()}
                   type="button"
                 >
@@ -107,7 +107,7 @@ export function SiteLayout() {
             ) : (
               <>
                 <Link
-                  className="hidden text-sm font-semibold hover:text-clay sm:inline"
+                  className="rounded-full px-2 py-2 text-xs font-semibold hover:text-clay sm:px-0 sm:text-sm"
                   to="/login"
                 >
                   Sign in

@@ -1,18 +1,44 @@
 import {
   apiErrorResponseSchema,
+  auctionDetailSchema,
+  auctionHandoverResponseSchema,
+  auctionListFiltersSchema,
+  auctionPageSchema,
   authSessionResponseSchema,
+  cloudinaryUploadResultSchema,
+  createAuctionInputSchema,
+  createAuctionResponseSchema,
   loginSchema,
   meResponseSchema,
   messageResponseSchema,
+  myAuctionsResponseSchema,
+  myBidsResponseSchema,
+  handoverInputSchema,
+  placeBidInputSchema,
+  placeBidFailureSchema,
+  placeBidResultSchema,
   resendVerificationSchema,
+  signedUploadParamsSchema,
   signupSchema,
   verifyEmailSchema,
 } from '@campusbid/shared';
 import type {
   AuthSessionResponse,
+  AuctionDetail,
+  AuctionHandoverResponse,
+  AuctionListFilters,
+  AuctionPage,
+  CreateAuctionInput,
+  CreateAuctionResponse,
+  ListingPhoto,
+  HandoverInput,
   LoginInput,
   MeResponse,
   MessageResponse,
+  MyAuction,
+  MyBid,
+  PlaceBidResult,
+  PlaceBidInput,
   ResendVerificationInput,
   SignupInput,
   VerifyEmailInput,
@@ -35,6 +61,7 @@ export class ApiClientError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly details?: unknown,
   ) {
     super(message);
     this.name = 'ApiClientError';
@@ -47,6 +74,10 @@ let restoreInFlight: Promise<MeResponse | null> | null = null;
 
 export function setAccessToken(token: string): void {
   accessToken = token;
+}
+
+export function getAccessToken(): string | null {
+  return accessToken;
 }
 
 export function clearAccessToken(): void {
@@ -69,6 +100,7 @@ async function apiError(response: Response): Promise<ApiClientError> {
   return new ApiClientError(
     response.status,
     parsed.success ? parsed.data.error : 'The request could not be completed.',
+    body,
   );
 }
 
@@ -93,7 +125,7 @@ async function rawRequest(
   return fetch(API_BASE_URL + path, init);
 }
 
-async function refreshAccessToken(): Promise<string | null> {
+export async function refreshAccessToken(): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight;
 
   const current = (async () => {
@@ -220,4 +252,134 @@ export function restoreSession(): Promise<MeResponse | null> {
     restoreInFlight = null;
   });
   return restoreInFlight;
+}
+
+function listPath(filters: AuctionListFilters): string {
+  const parsed = auctionListFiltersSchema.parse(filters);
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(parsed)) {
+    if (value !== undefined) query.set(key, String(value));
+  }
+  const search = query.toString();
+  return '/auctions' + (search ? '?' + search : '');
+}
+
+export function listAuctions(
+  filters: AuctionListFilters = {},
+): Promise<AuctionPage> {
+  return requestJson(listPath(filters), auctionPageSchema);
+}
+
+export function getAuction(auctionId: string): Promise<AuctionDetail> {
+  return requestJson(
+    '/auctions/' + encodeURIComponent(auctionId),
+    auctionDetailSchema,
+  );
+}
+
+export function createAuction(
+  input: CreateAuctionInput,
+): Promise<CreateAuctionResponse> {
+  const parsed = createAuctionInputSchema.parse(input);
+  return requestJson('/auctions', createAuctionResponseSchema, {
+    method: 'POST',
+    body: parsed,
+  });
+}
+
+export function placeBid(
+  auctionId: string,
+  input: PlaceBidInput,
+  idempotencyKey: string,
+): Promise<PlaceBidResult> {
+  const parsed = placeBidInputSchema.parse(input);
+  return requestJson(
+    '/auctions/' + encodeURIComponent(auctionId) + '/bids',
+    placeBidResultSchema,
+    {
+      method: 'POST',
+      body: parsed,
+      headers: { 'Idempotency-Key': idempotencyKey },
+    },
+  );
+}
+
+export async function uploadListingPhoto(file: File): Promise<ListingPhoto> {
+  const signed = await requestJson('/uploads/sign', signedUploadParamsSchema, {
+    method: 'POST',
+    body: {},
+  });
+  const form = new FormData();
+  form.append('file', file);
+  form.append('api_key', signed.apiKey);
+  form.append('timestamp', String(signed.timestamp));
+  form.append('folder', signed.folder);
+  form.append('allowed_formats', signed.allowedFormats);
+  form.append('max_file_size', String(signed.maxFileSize));
+  form.append('signature', signed.signature);
+
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName)}/image/upload`,
+    { method: 'POST', body: form },
+  );
+  if (!response.ok) {
+    throw new ApiClientError(
+      response.status,
+      'Photo upload failed. Please try again.',
+    );
+  }
+  const uploaded: unknown = await response.json();
+  const result = cloudinaryUploadResultSchema.parse(uploaded);
+  return { url: result.secure_url, publicId: result.public_id };
+}
+
+export function getMyAuctions(): Promise<MyAuction[]> {
+  return requestJson('/me/auctions', myAuctionsResponseSchema);
+}
+
+export function getMyBids(): Promise<MyBid[]> {
+  return requestJson('/me/bids', myBidsResponseSchema);
+}
+
+export function confirmHandover(
+  auctionId: string,
+  input: HandoverInput,
+): Promise<AuctionHandoverResponse> {
+  const parsed = handoverInputSchema.parse(input);
+  return requestJson(
+    '/auctions/' + encodeURIComponent(auctionId) + '/handover',
+    auctionHandoverResponseSchema,
+    { method: 'POST', body: parsed },
+  );
+}
+
+export function bidErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiClientError)) {
+    return 'We could not place your bid. Check your connection and try again.';
+  }
+  const failure = placeBidFailureSchema.safeParse(error.details);
+  if (!failure.success) {
+    return error.status === 404
+      ? 'This auction is no longer available.'
+      : error.message;
+  }
+  switch (failure.data.code) {
+    case 'OUTBID':
+      return 'Another bid came in first. Review the current price and try again.';
+    case 'TOO_LOW':
+      return 'Your bid is below the minimum next bid.';
+    case 'ENDED':
+      return 'This auction has ended.';
+    case 'NOT_ACTIVE':
+      return 'This auction is not accepting bids yet.';
+    case 'NOT_FOUND':
+    case 'WRONG_COLLEGE':
+      return 'This auction is no longer available.';
+    case 'SELF_BID':
+      return 'You cannot bid on your own auction.';
+    case 'IDEMPOTENCY_CONFLICT':
+      return 'This bid request was already used for a different amount. Change the amount and submit again.';
+    default:
+      return 'We could not place your bid. Check the current auction and try again.';
+  }
 }

@@ -132,6 +132,9 @@ importers:
       react-router:
         specifier: ^7.9.2
         version: 7.18.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      socket.io-client:
+        specifier: ^4.8.4
+        version: 4.8.4(supports-color@7.2.0)
     dependenciesMeta:
       '@campusbid/shared':
         injected: true

@@ -2,6 +2,9 @@ import { createBrowserRouter, RouterProvider } from 'react-router';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { SiteLayout } from './components/SiteLayout';
 import { HomePage } from './pages/HomePage';
+import { AuctionBrowsePage } from './pages/AuctionBrowsePage';
+import { AuctionDetailPage } from './pages/AuctionDetailPage';
+import { CreateAuctionPage } from './pages/CreateAuctionPage';
 import { LoginPage } from './pages/LoginPage';
 import { MePage } from './pages/MePage';
 import { SignupPage } from './pages/SignupPage';
@@ -13,6 +16,30 @@ const router = createBrowserRouter([
     element: <SiteLayout />,
     children: [
       { index: true, element: <HomePage /> },
+      {
+        path: 'auctions',
+        element: (
+          <ProtectedRoute>
+            <AuctionBrowsePage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'auctions/new',
+        element: (
+          <ProtectedRoute requiredRole="SELLER">
+            <CreateAuctionPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'auctions/:id',
+        element: (
+          <ProtectedRoute>
+            <AuctionDetailPage />
+          </ProtectedRoute>
+        ),
+      },
       { path: 'signup', element: <SignupPage /> },
       { path: 'login', element: <LoginPage /> },
       { path: 'verify-email', element: <VerifyEmailPage /> },

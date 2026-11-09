@@ -31,7 +31,10 @@ export const AUCTION_STATUSES = [
 export type AuctionStatus = (typeof AUCTION_STATUSES)[number];
 
 export const listingPhotoSchema = z
-  .object({ url: z.string().url(), publicId: z.string() })
+  .object({
+    url: z.string().url().max(2_048),
+    publicId: z.string().trim().min(1).max(255),
+  })
   .strict();
 export type ListingPhoto = z.infer<typeof listingPhotoSchema>;
 
@@ -103,6 +106,8 @@ export type AuctionDetail = z.infer<typeof auctionDetailSchema>;
 
 export const myAuctionSchema = auctionListItemSchema;
 export type MyAuction = z.infer<typeof myAuctionSchema>;
+export const myAuctionsResponseSchema = z.array(myAuctionSchema);
+export type MyAuctionsResponse = z.infer<typeof myAuctionsResponseSchema>;
 
 export const myBidSchema = z
   .object({
@@ -124,6 +129,8 @@ export const myBidSchema = z
   })
   .strict();
 export type MyBid = z.infer<typeof myBidSchema>;
+export const myBidsResponseSchema = z.array(myBidSchema);
+export type MyBidsResponse = z.infer<typeof myBidsResponseSchema>;
 
 export const auctionHandoverResponseSchema = z
   .object({
