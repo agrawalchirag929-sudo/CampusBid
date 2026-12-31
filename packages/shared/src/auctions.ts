@@ -192,3 +192,35 @@ export const ratingResultSchema = z
     received: ratingInputSchema.shape.score.nullable(),
   })
   .strict();
+
+const messageId = z.string().uuid();
+export const chatActionSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('send'),
+      id: messageId,
+      text: z.string().trim().min(1).max(500),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('read'),
+      ids: z.array(messageId).min(1).max(200),
+    })
+    .strict(),
+  z.object({ action: z.literal('report'), id: messageId }).strict(),
+]);
+export type ChatAction = z.infer<typeof chatActionSchema>;
+export const threadSchema = z.array(
+  z
+    .object({
+      id: messageId,
+      text: z.string(),
+      mine: z.boolean(),
+      sentAt: z.string().datetime(),
+      reported: z.boolean(),
+      unread: z.boolean(),
+    })
+    .strict(),
+);
+export const unreadSchema = z.array(z.string());

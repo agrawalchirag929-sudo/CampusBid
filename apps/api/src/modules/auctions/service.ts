@@ -13,6 +13,7 @@ import type {
 } from '@campusbid/auction-engine';
 import { assertAuctionTransition } from '@campusbid/auction-engine';
 import type {
+  ChatAction,
   AuctionDetail,
   AuctionHandoverResponse,
   AuctionListItem,
@@ -618,12 +619,17 @@ export class AuctionsService {
     });
   }
 
-  async rating(auth: AuthContext, auctionId: string, score?: number) {
+  private async exchange(
+    auth: AuthContext,
+    auctionId: string,
+    completed: boolean,
+  ) {
     const auction = await this.Auction.findOne(
       collegeScopedFilter<AuctionFields>(auth, {
         _id: new Types.ObjectId(auctionId),
-        status: 'paid',
-        handoverConfirmedAt: { $ne: null },
+        ...(completed
+          ? { status: 'paid' as const, handoverConfirmedAt: { $ne: null } }
+          : { status: { $in: ['ended', 'paid'] } }),
       }),
     )
       .lean()
@@ -644,6 +650,115 @@ export class AuctionsService {
       throw new ScopedResourceNotFoundError();
     assertRole(auth.roles, seller ? 'SELLER' : 'BUYER');
     const recipient = seller ? winner.bidderId : auction.sellerId;
+    return { auction, recipient };
+  }
+
+  private threads() {
+    return this.connection.collection<{
+      _id: string;
+      college: string;
+      members: string[];
+      messages: {
+        id: string;
+        sender: string;
+        to: string;
+        text: string;
+        sentAt: Date;
+        read: boolean;
+        reported: boolean;
+      }[];
+    }>('exchange_threads');
+  }
+
+  async unread(auth: AuthContext) {
+    const rows = await this.threads()
+      .find(
+        {
+          college: auth.collegeId,
+          members: auth.userId,
+          messages: { $elemMatch: { to: auth.userId, read: false } },
+        },
+        { projection: { _id: 1 } },
+      )
+      .toArray();
+    return rows.map((row) => row._id);
+  }
+
+  async chat(auth: AuthContext, auctionId: string, action?: ChatAction) {
+    const { auction, recipient } = await this.exchange(auth, auctionId, false);
+    const to = recipient.toString(),
+      sender = auth.userId;
+    const threads = this.threads();
+    const scope = { _id: auction._id.toString(), college: auth.collegeId };
+    if (action?.action === 'send') {
+      await threads.updateOne(
+        scope,
+        { $setOnInsert: { members: [sender, to], messages: [] } },
+        { upsert: true },
+      );
+      const result = await threads.updateOne(
+        {
+          ...scope,
+          'messages.id': { $ne: action.id },
+          'messages.199': { $exists: false },
+        },
+        {
+          $push: {
+            messages: {
+              id: action.id,
+              sender,
+              to,
+              text: action.text,
+              sentAt: new Date(),
+              read: false,
+              reported: false,
+            },
+          },
+        },
+      );
+      if (!result.modifiedCount) {
+        const duplicate = await threads.findOne({
+          ...scope,
+          messages: {
+            $elemMatch: { id: action.id, sender, text: action.text },
+          },
+        });
+        if (!duplicate)
+          throw new AuctionRequestError(
+            409,
+            'Message conflict or conversation full',
+          );
+      }
+      this.connection.emit('exchange.changed', to);
+      this.connection.emit('exchange.changed', sender);
+    } else if (action?.action === 'read') {
+      await threads.updateOne(
+        scope,
+        { $set: { 'messages.$[item].read': true } },
+        {
+          arrayFilters: [{ 'item.to': sender, 'item.id': { $in: action.ids } }],
+        },
+      );
+    } else if (action?.action === 'report') {
+      const result = await threads.updateOne(
+        { ...scope, messages: { $elemMatch: { id: action.id, to: sender } } },
+        { $set: { 'messages.$.reported': true } },
+      );
+      if (!result.matchedCount) throw new ScopedResourceNotFoundError();
+    }
+    const row = await threads.findOne(scope);
+    return (row?.messages ?? []).map((m) => ({
+      id: m.id,
+      text: m.text,
+      mine: m.sender === sender,
+      sentAt: m.sentAt.toISOString(),
+      reported: m.to === sender && m.reported,
+      unread: m.to === sender && !m.read,
+    }));
+  }
+
+  async rating(auth: AuthContext, auctionId: string, score?: number) {
+    const { auction, recipient } = await this.exchange(auth, auctionId, true);
     const ratings = this.connection.collection<{
       _id: string;
       score: number;

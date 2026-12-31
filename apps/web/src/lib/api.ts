@@ -1,3 +1,4 @@
+import { threadSchema, unreadSchema, type ChatAction } from '@campusbid/shared';
 import { ratingResultSchema } from '@campusbid/shared';
 import {
   apiErrorResponseSchema,
@@ -391,4 +392,15 @@ export function exchangeRating(id: string, score?: number) {
     ratingResultSchema,
     score === undefined ? {} : { method: 'POST', body: { score } },
   );
+}
+
+export function chat(id: string, body?: ChatAction) {
+  return requestJson(
+    '/auctions/' + encodeURIComponent(id) + '/messages',
+    threadSchema,
+    body ? { method: 'POST', body } : {},
+  );
+}
+export function unreadThreads() {
+  return requestJson('/me/unread', unreadSchema);
 }

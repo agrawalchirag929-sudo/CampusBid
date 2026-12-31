@@ -349,6 +349,53 @@ describe('seller handover confirmation', () => {
     expect(auction?.status).toBe('ended');
   });
 
+  it('keeps exchange messages private, deduplicates retries and tracks reads and reports', async () => {
+    const f = await createHandoverFixture();
+    const path = '/auctions/' + f.auctionId.toString() + '/messages';
+    const buyer =
+      'Bearer ' + (await token(f.winnerId, f.sellerCollegeId, ['BUYER']));
+    const seller =
+      'Bearer ' + (await token(f.sellerId, f.sellerCollegeId, ['SELLER']));
+    const loser =
+      'Bearer ' +
+      (await token(f.previousBidderId, f.sellerCollegeId, ['BUYER']));
+    const outsider =
+      'Bearer ' +
+      (await token(
+        await createUser(f.otherCollegeId, 'SELLER', 'Other campus'),
+        f.otherCollegeId,
+        ['SELLER'],
+      ));
+    const post = (who: string, data: Record<string, unknown>) =>
+      request(api).post(path).set('Authorization', who).send(data);
+    const id = 'a06a31b0-85c9-48ce-a9df-c059dfedb487';
+    const data = { action: 'send', id, text: 'Library at noon?' };
+    await request(api).get(path).expect(401);
+    await post(loser, data).expect(404);
+    await post(buyer, { ...data, text: ' ' }).expect(400);
+    await Promise.all([
+      post(buyer, data).expect(200),
+      post(buyer, data).expect(200),
+    ]);
+    await request(api).get(path).set('Authorization', outsider).expect(404);
+    await request(api).get(path).set('Authorization', loser).expect(404);
+    const inbox = () =>
+      request(api).get('/me/unread').set('Authorization', seller);
+    await inbox().expect(200, [f.auctionId.toString()]);
+    await post(buyer, { action: 'report', id }).expect(404);
+    const res = await post(seller, { action: 'report', id }).expect(200);
+    expect(res.body).toMatchObject([
+      { mine: false, unread: true, reported: true, text: data.text },
+    ]);
+    await post(seller, { action: 'read', ids: [id] }).expect(200);
+    await inbox().expect(200, []);
+    await handoverRequest(f, f.sellerId, f.sellerCollegeId, f.code, 200);
+    expect(
+      (await request(api).get(path).set('Authorization', buyer).expect(200))
+        .body,
+    ).toMatchObject([{ mine: true, reported: false }]);
+  });
+
   it('allows one blind rating per participant only after handover', async () => {
     const f = await createHandoverFixture();
     const path = '/auctions/' + f.auctionId.toString() + '/rating';

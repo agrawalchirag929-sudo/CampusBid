@@ -88,3 +88,11 @@ One verified account can buy and sell. Searches are saved per account in the cur
 Dashboard Overview also shows Campus finds and the four soonest-ending active auctions for the signed-in institution.
 
 After a confirmed handover, open Dashboard → Exchanges to rate the other participant from 1 to 5. Each participant can submit once. Both scores become visible to the pair after both submit. Ratings are private and do not affect public profiles.
+
+## Private exchange chat
+
+After an auction ends, the winning bidder and seller can open Dashboard → Exchanges and choose Message buyer or Message seller. Agree on a public pickup point and share the collection code only at handover. Each conversation holds up to 200 messages of 500 characters each, including after collection.
+
+Socket.IO signals a change to each participant’s dashboard. The authenticated API returns the conversation. Open chats also refresh every eight seconds and unread indicators every fifteen seconds, including across API instances. Set VITE_SOCKET_URL for a separate realtime host.
+
+Report flags a received message in MongoDB for manual review. Operators can locate reports in exchange_threads by filtering for `{"messages.reported":true}`. There is no automated moderation or moderator dashboard yet.

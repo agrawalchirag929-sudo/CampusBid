@@ -1,3 +1,4 @@
+import { ExchangeChat, useInbox } from '../components/ExchangeChat';
 import { Market } from './HomePage';
 import { useSearchParams } from 'react-router';
 import { bestBids, bidStatus, searches } from '../lib/dashboard';
@@ -187,6 +188,7 @@ function ConfirmHandoverForm({ auction }: { auction: MyAuction }) {
 
 export function MePage() {
   const { user, roles } = useAuth();
+  const unread = useInbox(user?.id);
   const ownsAuctions = roles.includes('SELLER');
   const canBid = roles.includes('BUYER');
   const myAuctions = useQuery({
@@ -305,6 +307,7 @@ export function MePage() {
             >
               {t}
               {t === 'Exchanges' && pending ? ' (' + pending + ')' : ''}
+              {t === 'Exchanges' && unread.length > 0 ? ' · New messages' : ''}
             </button>
           ))}
           <Link to="/?saved=1">Saved items</Link>
@@ -425,6 +428,14 @@ export function MePage() {
                       bidStatus(b),
                       'Your best bid ' + formatPaise(b.amountPaise),
                     )}
+                    {exchange && (
+                      <ExchangeChat
+                        uid={user.id}
+                        id={b.auction.id}
+                        party="seller"
+                        unread={unread.includes(b.auction.id)}
+                      />
+                    )}
                     {exchange && bidStatus(b) === 'Collected' && (
                       <ExchangeRating
                         uid={user.id}
@@ -465,6 +476,14 @@ export function MePage() {
                             ? 'Awaiting pickup'
                             : a.status,
                         'Closing time · ' + when(a),
+                      )}
+                      {exchange && (
+                        <ExchangeChat
+                          uid={user.id}
+                          id={a.id}
+                          party="buyer"
+                          unread={unread.includes(a.id)}
+                        />
                       )}
                       {exchange && a.status === 'paid' && (
                         <ExchangeRating uid={user.id} id={a.id} party="buyer" />

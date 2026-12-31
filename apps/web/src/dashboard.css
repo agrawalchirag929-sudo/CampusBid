@@ -270,3 +270,45 @@
 .exchangeRating small {
   margin-top: 6px;
 }
+.exchangeChat {
+  margin: 4px 0 14px;
+}
+.thread {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 10px 0;
+}
+.thread [role='log'] {
+  max-height: 310px;
+  overflow: auto;
+  margin: 14px 0;
+}
+.thread article {
+  background: var(--tile);
+  padding: 10px 14px;
+  width: fit-content;
+  max-width: 85%;
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+.thread article.mine {
+  margin-left: auto;
+  border-right: 3px solid var(--accent);
+}
+.thread article button {
+  font-size: 12px;
+  color: var(--accent);
+}
+.thread form {
+  display: flex;
+  gap: 8px;
+}
+.thread input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--border);
+  background: transparent;
+  padding: 10px;
+  border-radius: 8px;
+}

@@ -1,4 +1,5 @@
-import { ratingInputSchema } from '@campusbid/shared';
+import { rateLimit } from 'express-rate-limit';
+import { chatActionSchema, ratingInputSchema } from '@campusbid/shared';
 import {
   Router,
   type NextFunction,
@@ -124,6 +125,38 @@ export function createAuctionsRouter(
     }
   });
 
+  const chat: RequestHandler = async (req, res, next) => {
+    const params = objectIdParamsSchema.safeParse(req.params);
+    const action =
+      req.method === 'POST'
+        ? chatActionSchema.safeParse(req.body as unknown)
+        : undefined;
+    if (!params.success || (action && !action.success)) {
+      res.status(400).json({ error: 'Invalid message request' });
+      return;
+    }
+    try {
+      res
+        .set('Cache-Control', 'private, no-store')
+        .json(
+          await service.chat(requireAuth(req), params.data.id, action?.data),
+        );
+    } catch (error) {
+      next(error);
+    }
+  };
+  router
+    .route('/:id/messages')
+    .get(authenticate, chat)
+    .post(
+      authenticate,
+      rateLimit({
+        limit: 60,
+        windowMs: 60000,
+        keyGenerator: (req) => requireAuth(req).userId,
+      }),
+      chat,
+    );
   const rating: RequestHandler = async (req, res, next) => {
     const params = objectIdParamsSchema.safeParse(req.params);
     const body =
@@ -216,6 +249,15 @@ export function createMyAuctionsRouter(
       response
         .status(200)
         .json(await service.ownAuctions(requireAuth(request)));
+    } catch (error) {
+      next(error);
+    }
+  });
+  router.get('/unread', authenticate, async (req, res, next) => {
+    try {
+      res
+        .set('Cache-Control', 'private, no-store')
+        .json(await service.unread(requireAuth(req)));
     } catch (error) {
       next(error);
     }

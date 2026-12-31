@@ -304,6 +304,20 @@ afterAll(async () => {
 });
 
 describe('realtime Socket.IO layer', () => {
+  it('only wakes the addressed inbox without transmitting message content', async () => {
+    const buyer = await connectClient();
+    const other = await connectClient(buyerBId, collegeB);
+    let leaked = false;
+    other.on('exchange.changed', () => {
+      leaked = true;
+    });
+    const signal = waitForEvent<void>(buyer, 'exchange.changed');
+    mongoose.connection.emit('exchange.changed', buyerAId.toString());
+    expect(await signal).toBeUndefined();
+    // The acknowledgement follows any earlier notifications on this socket.
+    await joinAuction(other, new Types.ObjectId());
+    expect(leaked).toBe(false);
+  });
   it('broadcasts the committed bid to both clients with no identity fields', async () => {
     const auctionId = await makeAuction();
     const first = await connectClient();
