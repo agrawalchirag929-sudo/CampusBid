@@ -1,19 +1,96 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Moderation } from '../components/Moderation';
+import { ExchangeChat, useInbox } from '../components/ExchangeChat';
+import { Market } from './HomePage';
+import { useSearchParams } from 'react-router';
+import { bestBids, bidStatus, searches } from '../lib/dashboard';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import {
-  handoverInputSchema,
-  type MyAuction,
-  type MyBid,
-} from '@campusbid/shared';
+import { handoverInputSchema, type MyAuction } from '@campusbid/shared';
 import { useAuth } from '../auth/AuthContext';
 import {
   ApiClientError,
   confirmHandover,
   getMyAuctions,
   getMyBids,
+  exchangeRating,
 } from '../lib/api';
 import { formatPaise } from '../lib/money';
+
+function ExchangeRating({
+  id,
+  uid,
+  party,
+}: {
+  id: string;
+  uid: string;
+  party: 'buyer' | 'seller';
+}) {
+  const client = useQueryClient();
+  const key = ['exchange-rating', uid, id];
+  const [score, setScore] = useState('');
+  const rating = useQuery({
+    queryKey: key,
+    queryFn: () => exchangeRating(id),
+    refetchInterval: (q) =>
+      q.state.data?.given && !q.state.data.received ? 30000 : false,
+  });
+  const send = useMutation({
+    mutationFn: (value: number) => exchangeRating(id, value),
+    onSuccess: (data) => client.setQueryData(key, data),
+  });
+  if (rating.data?.given)
+    return (
+      <p role="status">
+        You rated the {party} {rating.data.given}/5.{' '}
+        {rating.data.received
+          ? 'They rated you ' + rating.data.received + '/5.'
+          : 'Their rating will appear after they submit.'}
+      </p>
+    );
+  if (rating.isError)
+    return (
+      <button className="similar" onClick={() => void rating.refetch()}>
+        Retry loading rating
+      </button>
+    );
+  if (!rating.data) return <p>Loading rating…</p>;
+  return (
+    <form
+      className="exchangeRating"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (score && !send.isPending) send.mutate(Number(score));
+      }}
+    >
+      <label>
+        Rate the {party}{' '}
+        <select
+          required
+          value={score}
+          disabled={send.isPending}
+          onChange={(e) => setScore(e.target.value)}
+        >
+          <option value="">Select stars</option>
+          {[5, 4, 3, 2, 1].map((n) => (
+            <option key={n} value={n}>
+              {n} / 5
+            </option>
+          ))}
+        </select>
+      </label>
+      <button className="similar" disabled={!score || send.isPending}>
+        {send.isPending ? 'Submitting…' : 'Submit rating'}
+      </button>
+      <small>
+        Ratings are final and visible to both of you once you both submit.
+      </small>
+      {send.isError && (
+        <span role="alert">Could not confirm your rating. Please retry.</span>
+      )}
+    </form>
+  );
+}
 
 function ConfirmHandoverForm({ auction }: { auction: MyAuction }) {
   const queryClient = useQueryClient();
@@ -114,246 +191,407 @@ function ConfirmHandoverForm({ auction }: { auction: MyAuction }) {
   );
 }
 
-function AuctionRow({ auction }: { auction: MyAuction }) {
-  return (
-    <article className="rounded-2xl border border-ink/10 p-4 dark:border-paper/15 sm:p-5">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider opacity-55">
-            {auction.status}
-          </span>
-          <h3 className="mt-1 font-display text-xl font-bold">
-            <Link
-              className="underline decoration-transparent hover:decoration-current"
-              to={`/auctions/${auction.id}`}
-            >
-              {auction.listing.title}
-            </Link>
-          </h3>
-          <p className="mt-1 text-sm opacity-65">
-            Ends {new Date(auction.endsAt).toLocaleString()}
-          </p>
-        </div>
-        <p className="text-lg font-bold tabular-nums">
-          {formatPaise(auction.currentPricePaise)}
-        </p>
-      </div>
-      {auction.status === 'paid' && (
-        <p
-          className="mt-4 rounded-xl bg-moss/10 p-3 text-sm text-moss dark:text-[#f0cd83]"
-          role="status"
-        >
-          Handover confirmed. This auction is marked paid.
-        </p>
-      )}
-      {auction.status === 'ended' && <ConfirmHandoverForm auction={auction} />}
-    </article>
-  );
-}
-
-function BidRow({ bid }: { bid: MyBid }) {
-  return (
-    <article className="rounded-2xl border border-ink/10 p-4 dark:border-paper/15 sm:p-5">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider opacity-55">
-            {bid.auction.status}
-          </span>
-          <h3 className="mt-1 font-display text-xl font-bold">
-            <Link
-              className="underline decoration-transparent hover:decoration-current"
-              to={`/auctions/${bid.auction.id}`}
-            >
-              {bid.auction.listing.title}
-            </Link>
-          </h3>
-          <p className="mt-1 text-sm opacity-65">
-            Your bid: {formatPaise(bid.amountPaise)} · Current:{' '}
-            {formatPaise(bid.auction.currentPricePaise)}
-          </p>
-        </div>
-        <time className="text-sm opacity-60" dateTime={bid.createdAt}>
-          {new Date(bid.createdAt).toLocaleDateString()}
-        </time>
-      </div>
-      {bid.handoverCode && (
-        <div className="mt-4 rounded-2xl bg-saffron/15 p-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-clay">
-            You won · Handover code
-          </p>
-          <p
-            className="mt-2 font-mono text-3xl font-bold tracking-[0.25em]"
-            aria-label={`Your handover code is ${bid.handoverCode}`}
-          >
-            {bid.handoverCode}
-          </p>
-          <p className="mt-2 text-sm opacity-70">
-            Share this code with the seller when you collect your item.
-          </p>
-        </div>
-      )}
-    </article>
-  );
-}
-
 export function MePage() {
   const { user, roles } = useAuth();
+  const unread = useInbox(user?.id);
   const ownsAuctions = roles.includes('SELLER');
   const canBid = roles.includes('BUYER');
   const myAuctions = useQuery({
-    queryKey: ['me', 'auctions'],
+    queryKey: ['me', 'auctions', user?.id],
+    refetchOnWindowFocus: true,
+    refetchInterval: 30000,
     queryFn: getMyAuctions,
     enabled: ownsAuctions,
   });
   const myBids = useQuery({
-    queryKey: ['me', 'bids'],
+    queryKey: ['me', 'bids', user?.id],
+    gcTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) =>
+      query.state.data?.some((b) => b.handoverCode) ? 5000 : 30000,
     queryFn: getMyBids,
     enabled: canBid,
   });
 
+  const [params, setParams] = useSearchParams();
+  const [term, setTerm] = useState('');
+  const [compact, setCompact] = useState(false);
+  const [revision, refresh] = useState(0);
+  const [warning, setWarning] = useState('');
   if (!user) return null;
-
+  const bids = bestBids(myBids.data ?? []);
+  const listings = myAuctions.data ?? [];
+  const buying = bids.filter((b) => b.auction.status === 'active');
+  const selling = listings.filter((a) => a.status === 'active');
+  const pickup = bids.filter((b) => b.handoverCode);
+  const handovers = listings.filter((a) => a.status === 'ended');
+  const sales = listings.filter((a) => a.status === 'paid');
+  const bought = bids.filter((b) => bidStatus(b) === 'Collected');
+  const total = (values: number[]) =>
+    formatPaise(values.reduce((a, b) => a + b, 0)).replace(/\.00$/, '');
+  const pending = pickup.length + handovers.length;
+  const menu = [
+    'Overview',
+    ...(canBid ? ['My bids'] : []),
+    ...(ownsAuctions ? ['My listings'] : []),
+    'Exchanges',
+    'Searches',
+    'Insights',
+    'Profile',
+    ...(roles.includes('ADMIN') ? ['Moderation'] : []),
+  ];
+  const tab = menu.find((t) => t === params.get('view')) ?? 'Overview';
+  const overview = tab === 'Overview';
+  const exchange = tab === 'Exchanges';
+  const matches = (title: string) =>
+    title.toLowerCase().includes(term.trim().toLowerCase());
+  const buyerRows = (
+    overview ? buying : exchange ? [...pickup, ...bought] : bids
+  ).filter((b) => matches(b.auction.listing.title));
+  const sellerRows = (
+    overview ? selling : exchange ? [...handovers, ...sales] : listings
+  ).filter((a) => matches(a.listing.title));
+  const store = searches(user.id);
+  const saved = store.read();
+  const navigate = (view: string) => {
+    setTerm('');
+    setParams({ view });
+  };
+  const trouble =
+    (canBid && myBids.isError) || (ownsAuctions && myAuctions.isError);
+  const busy =
+    (canBid && myBids.isPending) || (ownsAuctions && myAuctions.isPending);
+  function row(
+    a: Pick<MyAuction, 'id' | 'listing' | 'currentPricePaise' | 'endsAt'>,
+    label: string,
+    detail: string,
+  ) {
+    const picture = a.listing.photos[0];
+    return (
+      <Link className="drow" to={'/auctions/' + a.id}>
+        {picture ? (
+          <img src={picture.url} alt="" />
+        ) : (
+          <span className="monogram">
+            {a.listing.category[0]?.toUpperCase()}
+          </span>
+        )}
+        <div>
+          <strong>{a.listing.title}</strong>
+          <small>{detail}</small>
+        </div>
+        <div>
+          <b>{formatPaise(a.currentPricePaise).replace(/\.00$/, '')}</b>
+          <small className={label === 'Outbid' ? 'urgent' : ''}>{label}</small>
+        </div>
+      </Link>
+    );
+  }
+  const when = (a: { endsAt: string }) =>
+    new Date(a.endsAt).toLocaleString('en-IN', {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
   return (
-    <section className="mx-auto max-w-5xl space-y-7">
-      <div className="campus-card overflow-hidden rounded-[2rem]">
-        <div className="bg-ink px-6 py-8 text-paper dark:bg-[#203a32] sm:px-10">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#f0cd83]">
-            Your campus pass
-          </p>
-          <h1 className="mt-3 font-display text-4xl font-bold sm:text-5xl">
-            Good to see you, {user.name}.
-          </h1>
-          <p className="mt-3 text-sm text-paper/70">
-            Your account is verified and ready for campus.
-          </p>
-        </div>
-
-        <div className="grid gap-8 px-6 py-8 sm:grid-cols-2 sm:px-10">
-          <div>
-            <h2 className="font-display text-2xl font-bold">Account details</h2>
-            <dl className="mt-5 space-y-4 text-sm">
-              <div>
-                <dt className="text-xs font-bold uppercase tracking-wider opacity-55">
-                  Email
-                </dt>
-                <dd className="mt-1 font-semibold">{user.email}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-bold uppercase tracking-wider opacity-55">
-                  Account
-                </dt>
-                <dd className="mt-1 font-semibold">Verified campus member</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-bold uppercase tracking-wider opacity-55">
-                  Member since
-                </dt>
-                <dd className="mt-1">
-                  {new Date(user.createdAt).toLocaleDateString()}
-                </dd>
-              </div>
-            </dl>
-          </div>
-          <div id="roles">
-            <h2 className="font-display text-2xl font-bold">Your roles</h2>
-            <ul className="mt-5 flex flex-wrap gap-2">
-              {roles.map((role) => (
-                <li
-                  className="rounded-full bg-moss/10 px-3 py-2 text-xs font-bold uppercase tracking-wider text-moss dark:bg-paper/10 dark:text-[#f0cd83]"
-                  key={role}
-                >
-                  {role}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </div>
-
-      {ownsAuctions && (
-        <section
-          aria-labelledby="my-auctions-heading"
-          className="campus-card space-y-5 rounded-[2rem] p-5 sm:p-8"
+    <section className={'dashboard' + (compact ? ' compact' : '')}>
+      <aside>
+        <button
+          className="collapseNav"
+          aria-expanded={!compact}
+          onClick={() => setCompact(!compact)}
         >
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-clay">
-                Seller desk
-              </p>
-              <h2
-                className="mt-2 font-display text-3xl font-bold"
-                id="my-auctions-heading"
-              >
-                My auctions
-              </h2>
-            </div>
-            <Link
-              className="rounded-full bg-ink px-4 py-2 text-sm font-bold text-paper hover:bg-moss dark:bg-paper dark:text-ink"
-              to="/auctions/new"
+          {compact ? '☰' : 'Dashboard  ‹'}
+        </button>
+        <nav aria-label="Dashboard">
+          {menu.map((t) => (
+            <button
+              key={t}
+              aria-current={t === tab ? 'page' : undefined}
+              onClick={() => navigate(t)}
             >
-              Create auction
+              {t}
+              {t === 'Exchanges' && pending ? ' (' + pending + ')' : ''}
+              {t === 'Exchanges' && unread.length > 0 ? ' · New messages' : ''}
+            </button>
+          ))}
+          <Link to="/?saved=1">Saved items</Link>
+          <Link to="/auctions">Marketplace</Link>
+        </nav>
+      </aside>
+      <div className="dmain">
+        {overview && (
+          <div className="finds">
+            <Market embedded uid={user.id} loading={false} />
+          </div>
+        )}
+        <div className="dhead">
+          <div>
+            <small>{user.email.split('@')[1]} · Verified account</small>
+            <h1>{overview ? 'Hello, ' + user.name.split(' ')[0] : tab}</h1>
+          </div>
+          {ownsAuctions && (
+            <Link className="dcta" to="/auctions/new">
+              + Sell an item
             </Link>
-          </div>
-          {myAuctions.isPending && <p role="status">Loading your auctions…</p>}
-          {myAuctions.isError && (
-            <p className="text-sm text-clay" role="alert">
-              We could not load your auctions. Refresh to try again.
-            </p>
           )}
-          {myAuctions.data?.length === 0 && (
-            <p className="text-sm opacity-70">
-              You have not listed anything yet.
-            </p>
-          )}
-          {myAuctions.data && myAuctions.data.length > 0 && (
-            <div className="space-y-3">
-              {myAuctions.data.map((auction) => (
-                <AuctionRow auction={auction} key={auction.id} />
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      {canBid && (
-        <section
-          aria-labelledby="my-bids-heading"
-          className="campus-card space-y-5 rounded-[2rem] p-5 sm:p-8"
-        >
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-clay">
-              Buyer desk
-            </p>
-            <h2
-              className="mt-2 font-display text-3xl font-bold"
-              id="my-bids-heading"
+        </div>
+        {trouble ? (
+          <p role="alert">
+            Some activity is unavailable.{' '}
+            <button
+              onClick={() => {
+                if (canBid) void myBids.refetch();
+                if (ownsAuctions) void myAuctions.refetch();
+              }}
             >
-              My bids
-            </h2>
-          </div>
-          {myBids.isPending && <p role="status">Loading your bids…</p>}
-          {myBids.isError && (
-            <p className="text-sm text-clay" role="alert">
-              We could not load your bids. Refresh to try again.
-            </p>
-          )}
-          {myBids.data?.length === 0 && (
-            <p className="text-sm opacity-70">
-              Your bids will appear here when you join an auction.
-            </p>
-          )}
-          {myBids.data && myBids.data.length > 0 && (
-            <div className="space-y-3">
-              {myBids.data.map((bid) => (
-                <BidRow
-                  bid={bid}
-                  key={`${bid.auction.id}-${bid.createdAt}-${String(bid.amountPaise)}`}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+              Retry
+            </button>
+          </p>
+        ) : busy ? (
+          <p role="status">Loading activity…</p>
+        ) : (
+          <>
+            {overview && (
+              <>
+                <div className="dmetrics">
+                  {[
+                    [buying.length, 'Active bids', 'My bids'],
+                    [selling.length, 'Live listings', 'My listings'],
+                    [pending, 'To exchange', 'Exchanges'],
+                    [
+                      total(sales.map((a) => a.currentPricePaise)),
+                      'Sales value',
+                      'Insights',
+                    ],
+                  ].map(
+                    ([n, label, target]) =>
+                      menu.includes(String(target)) && (
+                        <button
+                          key={label}
+                          onClick={() => navigate(String(target))}
+                        >
+                          <small>{label}</small>
+                          <strong>{n}</strong>
+                        </button>
+                      ),
+                  )}
+                </div>
+                {pending > 0 && (
+                  <button
+                    className="attention"
+                    onClick={() => navigate('Exchanges')}
+                  >
+                    {pickup.length} to collect · {handovers.length} to hand over{' '}
+                    <b>Review exchanges →</b>
+                  </button>
+                )}
+                {buying
+                  .filter((b) => bidStatus(b) === 'Outbid')
+                  .slice(0, 2)
+                  .map((b) => (
+                    <Link
+                      key={b.auction.id}
+                      className="attention"
+                      to={'/auctions/' + b.auction.id}
+                    >
+                      Outbid on {b.auction.listing.title}
+                      <b>Review bid →</b>
+                    </Link>
+                  ))}
+              </>
+            )}
+            {['My bids', 'My listings'].includes(tab) && (
+              <input
+                aria-label="Filter activity"
+                placeholder="Filter by item name"
+                className="form-input"
+                value={term}
+                onChange={(e) => setTerm(e.target.value)}
+              />
+            )}
+            {canBid && (overview || exchange || tab === 'My bids') && (
+              <section>
+                <div className="dhead">
+                  <h2>{exchange ? 'Collecting' : 'Buying'}</h2>
+                  {overview && (
+                    <button onClick={() => navigate('My bids')}>
+                      All bids →
+                    </button>
+                  )}
+                </div>
+                {!buyerRows.length && (
+                  <p>
+                    No matching purchases or bids.{' '}
+                    <Link to="/auctions">Browse auctions →</Link>
+                  </p>
+                )}
+                {(overview ? buyerRows.slice(0, 4) : buyerRows).map((b) => (
+                  <div key={b.auction.id}>
+                    {row(
+                      b.auction,
+                      bidStatus(b),
+                      'Your best bid ' + formatPaise(b.amountPaise),
+                    )}
+                    {exchange && (
+                      <ExchangeChat
+                        uid={user.id}
+                        id={b.auction.id}
+                        party="seller"
+                        unread={unread.includes(b.auction.id)}
+                      />
+                    )}
+                    {exchange && bidStatus(b) === 'Collected' && (
+                      <ExchangeRating
+                        uid={user.id}
+                        id={b.auction.id}
+                        party="seller"
+                      />
+                    )}
+                    {b.handoverCode && (
+                      <details className="dcode">
+                        <summary>Reveal collection code</summary>
+                        <strong>{b.handoverCode}</strong> · Share only when you
+                        collect the item.
+                      </details>
+                    )}
+                  </div>
+                ))}
+              </section>
+            )}
+            {ownsAuctions &&
+              (overview || exchange || tab === 'My listings') && (
+                <section>
+                  <div className="dhead">
+                    <h2>{exchange ? 'Handing over' : 'Selling'}</h2>
+                    {overview && (
+                      <button onClick={() => navigate('My listings')}>
+                        All listings →
+                      </button>
+                    )}
+                  </div>
+                  {!sellerRows.length && <p>No matching listings.</p>}
+                  {(overview ? sellerRows.slice(0, 4) : sellerRows).map((a) => (
+                    <div key={a.id}>
+                      {row(
+                        a,
+                        a.status === 'paid'
+                          ? 'Handed over'
+                          : a.status === 'ended'
+                            ? 'Awaiting pickup'
+                            : a.status,
+                        'Closing time · ' + when(a),
+                      )}
+                      {exchange && (
+                        <ExchangeChat
+                          uid={user.id}
+                          id={a.id}
+                          party="buyer"
+                          unread={unread.includes(a.id)}
+                        />
+                      )}
+                      {exchange && a.status === 'paid' && (
+                        <ExchangeRating uid={user.id} id={a.id} party="buyer" />
+                      )}
+                      {tab === 'My listings' && (
+                        <Link
+                          className="similar"
+                          state={{ template: a }}
+                          to="/auctions/new"
+                        >
+                          List similar →
+                        </Link>
+                      )}
+                      {a.status === 'ended' && (
+                        <ConfirmHandoverForm auction={a} />
+                      )}
+                    </div>
+                  ))}
+                </section>
+              )}
+            {tab === 'Insights' && (
+              <section>
+                <h2>Exchange history</h2>
+                <p>
+                  {bought.length} collected ·{' '}
+                  {total(bought.map((b) => b.amountPaise))} in purchases
+                </p>
+                <p>
+                  {sales.length} handed over ·{' '}
+                  {total(sales.map((a) => a.currentPricePaise))} in sales
+                </p>
+                <p>
+                  Currently leading ·{' '}
+                  {total(
+                    buying
+                      .filter((b) => bidStatus(b) === 'Leading')
+                      .map((b) => b.amountPaise),
+                  )}
+                </p>
+                <small>
+                  Completed values use winning bids after handover. Payments
+                  happen in person.
+                </small>
+              </section>
+            )}
+            {tab === 'Moderation' && roles.includes('ADMIN') && (
+              <Moderation uid={user.id} />
+            )}
+            {tab === 'Profile' && (
+              <section id="roles">
+                <h2>{user.name}</h2>
+                <p>{user.email}</p>
+                <p>{roles.join(' · ')}</p>
+                {user.emailVerifiedAt && (
+                  <strong className="verifiedCampus">
+                    ✓ Campus email verified
+                  </strong>
+                )}
+                <h3>Confirmed exchanges</h3>
+                <p>
+                  {bought.length} collected as a buyer · {sales.length} handed
+                  over as a seller
+                </p>
+                <p>
+                  Member since {new Date(user.createdAt).toLocaleDateString()}
+                </p>
+              </section>
+            )}
+            {tab === 'Searches' && (
+              <section key={revision}>
+                <h2>Saved searches</h2>
+                <p>
+                  Save up to 20 searches in this browser from the marketplace.
+                </p>
+                {saved.map((v) => (
+                  <div className="attention" key={v}>
+                    <Link to={'/auctions?' + v}>
+                      {[...new URLSearchParams(v)]
+                        .map(([k, x]) => k + ' · ' + x)
+                        .join(' / ')}
+                    </Link>
+                    <button
+                      onClick={() => {
+                        try {
+                          store.toggle(v);
+                          refresh(revision + 1);
+                        } catch {
+                          setWarning('Storage unavailable');
+                        }
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+                {warning}
+                <Link to="/auctions">Browse marketplace →</Link>
+              </section>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 }

@@ -49,3 +49,11 @@ environment variables at configuration time.
 Set `VITE_SOCKET_URL` to the backend origin in the Vercel project's build
 environment. HTTP requests use the same-origin `/api` rewrite, while WebSocket
 connections use this direct backend URL.
+
+## Marketplace checks
+
+With the API, web app and auction worker running, sign in using a seeded buyer. Open Browse and try a category, a maximum price and a different sort. Reload to confirm the applied filters persist. Verify a reversed price range reports an error. Save a result, open Saved and confirm it appears. The phone layout puts the price and status controls in a Filters dialog.
+
+To check handover, open separate buyer and seller sessions. After the buyer wins, keep the buyer account page visible. Confirm the exchange in the seller session. The buyer code should disappear on the next successful refresh. The paid status records the seller's handover confirmation. CampusBid does not process payments.
+
+The separate offline HTML preview is for UI review only. Its simulated data and bids do not connect to the server.

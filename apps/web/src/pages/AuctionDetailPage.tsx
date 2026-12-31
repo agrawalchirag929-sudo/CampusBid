@@ -1,18 +1,37 @@
+import { sellerProfile } from '../lib/api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
-import { Countdown } from '../components/Countdown';
-import { bidErrorMessage, getAuction, placeBid } from '../lib/api';
+import '../room.css';
+import { countdownMilliseconds } from '../realtime/auction-reducer';
+import {
+  bidErrorMessage,
+  getMyAuctions,
+  getMyBids,
+  getAuction,
+  placeBid,
+} from '../lib/api';
 import { formatPaise, parseRupeesToPaise } from '../lib/money';
 import { useAuctionRealtime } from '../realtime/use-auction-realtime';
 
 export function AuctionDetailPage() {
   const { id = '' } = useParams();
-  const { roles } = useAuth();
+  return <Room key={id} id={id} />;
+}
+function Room({ id }: { id: string }) {
+  const { roles, user } = useAuth();
+  const [photo, setPhoto] = useState(0);
+  const [now, setNow] = useState(Date.now);
+  const [accepted, setAccepted] = useState(0);
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, []);
+
   const queryClient = useQueryClient();
   const auction = useQuery({
-    queryKey: ['auction', id],
+    queryKey: ['auction', id, user?.id],
     queryFn: () => getAuction(id),
     enabled: /^[\da-f]{24}$/i.test(id),
   });
@@ -31,6 +50,29 @@ export function AuctionDetailPage() {
   const currentRealtimeState =
     realtime.state?.snapshot.id === id ? realtime.state : null;
   const snapshot = currentRealtimeState?.snapshot;
+  const profile = useQuery({
+    queryKey: ['seller-profile', user?.id, id],
+    queryFn: () => sellerProfile(id),
+    enabled: !!snapshot && !!user,
+  });
+  const selling = roles.includes('SELLER');
+  const inventory = useQuery({
+    queryKey: ['me', 'auctions', user?.id],
+    queryFn: getMyAuctions,
+    enabled: selling,
+  });
+  const own = selling && inventory.data?.some((a) => a.id === id);
+  const mine = useQuery({
+    queryKey: ['me', 'bids', user?.id, id, snapshot?.status],
+    queryFn: getMyBids,
+    enabled: !!snapshot && roles.includes('BUYER'),
+    gcTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) =>
+      query.state.data?.some((b) => b.auction.id === id && b.handoverCode)
+        ? 5000
+        : false,
+  });
   const hasBids =
     (snapshot?.bids.length ?? 0) > 0 ||
     (currentRealtimeState?.liveBids.length ?? 0) > 0;
@@ -68,6 +110,10 @@ export function AuctionDetailPage() {
         return;
       }
       pendingRequest.current = null;
+      setAccepted(result.bid.amountPaise);
+      void queryClient.invalidateQueries({ queryKey: ['me', 'bids'] });
+      for (const section of ['home', 'new', 'bookmark', 'auctions'])
+        void queryClient.invalidateQueries({ queryKey: [section] });
       setAmountRupees('');
       setOwnBidIds((current) => new Set([...current, result.bid._id]));
       setBidNotice(
@@ -139,257 +185,321 @@ export function AuctionDetailPage() {
       bidderLabel: ownBidIds.has(bid.bidId) ? 'You' : bid.bidderLabel,
       timestamp: bid.serverTime,
     })),
-  ].sort(
-    (left, right) => Date.parse(left.timestamp) - Date.parse(right.timestamp),
+  ].sort((left, right) => left.amountPaise - right.amountPaise);
+
+  const { listing, status, currentPricePaise: price } = snapshot;
+  const active = status === 'active';
+  const scheduled = status === 'scheduled';
+  const live =
+    realtime.status === 'connected' && !currentRealtimeState.replayError;
+  const deadline = scheduled ? snapshot.startsAt : snapshot.endsAt;
+  const seconds = Math.ceil(
+    countdownMilliseconds(deadline, now, currentRealtimeState.clockOffsetMs) /
+      1000,
   );
-
-  const canBid = roles.includes('BUYER') && snapshot.status === 'active';
-
+  const clock = [
+    Math.floor(seconds / 3600),
+    Math.floor(seconds / 60) % 60,
+    seconds % 60,
+  ]
+    .map((x) => String(x).padStart(2, '0'))
+    .join(':');
+  const myBids = mine.data?.filter((b) => b.auction.id === id) ?? [];
+  const amounts = new Set(myBids.map((b) => b.amountPaise));
+  if (accepted) amounts.add(accepted);
+  const leading = hasBids && amounts.has(price);
+  const winner = myBids.some((b) => b.handoverCode);
+  const position =
+    status === 'ended' && winner
+      ? 'You won'
+      : active && live && seconds > 0 && hasBids
+        ? leading
+          ? 'You’re leading'
+          : amounts.size && Math.max(...amounts) < price
+            ? 'You’ve been outbid'
+            : ''
+        : '';
+  const recent = bidRows.slice(-20);
+  const first = recent[0]?.amountPaise ?? price;
+  const points = recent.map((r, i) => [
+    4 + (392 * i) / Math.max(1, recent.length - 1),
+    78 - (70 * (r.amountPaise - first)) / Math.max(1, price - first),
+  ]);
+  const disabled = !live || seconds === 0 || bidding;
+  const selected = parseRupeesToPaise(amountRupees);
   return (
-    <section className="space-y-6">
-      <Link
-        className="inline-flex rounded-full border border-ink/20 px-4 py-2 text-sm font-semibold hover:bg-ink/5 dark:border-paper/20 dark:hover:bg-paper/10"
-        to="/auctions"
-      >
-        ← All auctions
-      </Link>
-
-      <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-        <article className="campus-card overflow-hidden rounded-[2rem]">
-          {snapshot.listing.photos[0] ? (
-            <img
-              alt={snapshot.listing.title}
-              className="max-h-[28rem] w-full object-cover"
-              src={snapshot.listing.photos[0].url}
-            />
-          ) : (
-            <div
-              aria-hidden="true"
-              className="grid h-56 place-items-center bg-moss/10 font-display text-7xl text-moss dark:bg-paper/5 dark:text-[#f0cd83]"
-            >
-              {snapshot.listing.category.slice(0, 1).toUpperCase()}
-            </div>
-          )}
-          <div className="p-6 sm:p-9">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-saffron/25 px-3 py-1 text-xs font-bold capitalize text-clay">
-                {snapshot.listing.category.replaceAll('-', ' ')}
-              </span>
-              <span className="rounded-full bg-moss/10 px-3 py-1 text-xs font-bold capitalize text-moss dark:bg-paper/10 dark:text-[#f0cd83]">
-                {snapshot.listing.condition.replaceAll('-', ' ')}
-              </span>
-            </div>
-            <h1 className="mt-4 font-display text-4xl font-bold sm:text-5xl">
-              {snapshot.listing.title}
-            </h1>
-            <p className="mt-4 whitespace-pre-wrap leading-7 opacity-75">
-              {snapshot.listing.description}
-            </p>
-            {snapshot.listing.photos.length > 1 && (
-              <div className="mt-6 grid grid-cols-3 gap-3 sm:grid-cols-5">
-                {snapshot.listing.photos.slice(1).map((photo, index) => (
-                  <img
-                    alt={`${snapshot.listing.title}, photo ${String(index + 2)}`}
-                    className="aspect-square w-full rounded-2xl object-cover"
-                    key={photo.publicId}
-                    loading="lazy"
-                    src={photo.url}
-                  />
-                ))}
-              </div>
-            )}
+    <section className="room">
+      <div className="roomline">
+        <Link to="/auctions">← All auctions</Link>
+        <span role="status" className={live ? 'signal' : ''}>
+          {live
+            ? 'Live updates'
+            : realtime.status === 'error'
+              ? 'Updates unavailable'
+              : 'Connecting…'}
+          {live && currentRealtimeState.viewers !== undefined
+            ? ' · ' + currentRealtimeState.viewers + ' viewing'
+            : ''}
+        </span>
+      </div>
+      <div className="roomgrid">
+        <article className="item">
+          <div className="eyebrow">
+            {listing.category.replaceAll('-', ' ')} ·{' '}
+            {listing.condition.replaceAll('-', ' ')}
           </div>
-        </article>
-
-        <aside className="space-y-5">
-          <div className="campus-card rounded-[2rem] p-6 sm:p-8">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.16em] opacity-55">
-                  Current bid
-                </p>
-                <p
-                  aria-live="polite"
-                  className="mt-2 font-display text-4xl font-bold"
-                >
-                  {formatPaise(snapshot.currentPricePaise)}
-                </p>
-              </div>
-              <span className="rounded-full bg-ink/5 px-3 py-1 text-xs font-bold capitalize dark:bg-paper/10">
-                {snapshot.status}
-              </span>
-            </div>
-            <div className="mt-6 flex items-end justify-between border-t border-ink/10 pt-5 dark:border-paper/15">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.16em] opacity-55">
-                  Time remaining
-                </p>
-                <Countdown
-                  clockOffsetMs={currentRealtimeState.clockOffsetMs}
-                  endsAt={snapshot.endsAt}
-                />
-              </div>
-              <p className="text-right text-xs leading-5 opacity-60">
-                Server clock
-                <br />
-                {new Date(snapshot.serverTime).toLocaleTimeString()}
-              </p>
-            </div>
-            <div
-              aria-live="polite"
-              className="mt-5 flex items-center gap-2 text-sm"
-              role="status"
-            >
-              <span
-                aria-hidden="true"
-                className={`size-2 rounded-full ${realtime.status === 'connected' ? 'bg-moss' : 'animate-pulse bg-clay'}`}
+          <h1>{listing.title}</h1>
+          {listing.photos.length ? (
+            <>
+              <img
+                className="mainphoto"
+                src={listing.photos[photo]?.url}
+                alt={listing.title}
               />
-              {realtime.status === 'connected'
-                ? 'Live updates connected'
-                : realtime.status === 'error'
-                  ? 'Live updates unavailable'
-                  : realtime.status === 'connecting'
-                    ? 'Connecting to live auction…'
-                    : 'Reconnecting to live auction…'}
+              {listing.photos.length > 1 && (
+                <div className="thumbs">
+                  {listing.photos.map((pic, i) => (
+                    <button
+                      key={pic.publicId}
+                      aria-label={'Show photo ' + (i + 1)}
+                      aria-pressed={i === photo}
+                      onClick={() => setPhoto(i)}
+                    >
+                      <img alt="" src={pic.url} />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="nophoto">No photo provided</p>
+          )}
+          <p className="seller">
+            Listed by <strong>{snapshot.sellerName}</strong>
+          </p>
+          {profile.data && (
+            <details className="sellerHistory">
+              <summary>
+                Seller profile · {profile.data.sales} confirmed{' '}
+                {profile.data.sales === 1 ? 'sale' : 'sales'}
+              </summary>
+              {profile.data.verified && (
+                <strong className="verifiedCampus">
+                  ✓ Campus email verified
+                </strong>
+              )}
+              <p>
+                Member since{' '}
+                {new Date(profile.data.joined).toLocaleDateString('en-IN', {
+                  month: 'long',
+                  year: 'numeric',
+                })}
+              </p>
+              <small>
+                Only confirmed handovers count. Ratings stay private.
+              </small>
+            </details>
+          )}
+          <p className="description">{listing.description}</p>
+        </article>
+        <div className="desk">
+          <section className="offer">
+            <div className="roomline">
+              <div>
+                <small>{hasBids ? 'Current bid' : 'Starting price'}</small>
+                <strong aria-live="polite" key={price} className="price">
+                  {formatPaise(price)}
+                </strong>
+              </div>
+              <div className="timing">
+                <small>
+                  {scheduled ? 'Opens in' : active ? 'Time left' : 'Status'}
+                </small>
+                <time className={active && seconds <= 60 ? 'urgent' : ''}>
+                  {active || scheduled
+                    ? seconds
+                      ? clock
+                      : scheduled
+                        ? 'Opening…'
+                        : 'Closing…'
+                    : status}
+                </time>
+              </div>
+            </div>
+            <p className="when">
+              {scheduled ? 'Starts' : active ? 'Ends' : 'Scheduled end'}{' '}
+              {new Date(deadline).toLocaleString('en-IN', {
+                day: 'numeric',
+                month: 'short',
+                hour: 'numeric',
+                minute: '2-digit',
+              })}
+            </p>
+            <div aria-live="polite">
+              {position && (
+                <p className={leading ? 'positive' : 'urgent'}>
+                  {position}
+                  {winner && status === 'ended' && (
+                    <Link to="/me"> · Get handover code →</Link>
+                  )}
+                </p>
+              )}
             </div>
             {currentRealtimeState.replayError && (
-              <p className="mt-2 text-sm text-clay" role="alert">
-                {currentRealtimeState.replayError}
+              <p role="alert">{currentRealtimeState.replayError}</p>
+            )}
+            {own ? (
+              <p>
+                Your listing ·{' '}
+                <Link to="/me?view=My+listings">Manage in dashboard →</Link>
+              </p>
+            ) : active && selling && inventory.isPending ? (
+              <p>Checking listing…</p>
+            ) : active && roles.includes('BUYER') ? (
+              <form
+                onSubmit={(e) => {
+                  if (disabled) {
+                    e.preventDefault();
+                    return;
+                  }
+                  void submitBid(e);
+                }}
+              >
+                <label htmlFor="offer">Your bid (₹)</label>
+                <div className="quick">
+                  {[0, 1, 2]
+                    .map((n) => minBidPaise + n * snapshot.minIncrementPaise)
+                    .filter(Number.isSafeInteger)
+                    .map((value) => (
+                      <button
+                        type="button"
+                        key={value}
+                        disabled={disabled}
+                        aria-pressed={selected === value}
+                        onClick={() => {
+                          setAmountRupees((value / 100).toFixed(2));
+                          setBidError('');
+                          setBidNotice('');
+                        }}
+                      >
+                        {formatPaise(value).replace(/\.00$/, '')}
+                      </button>
+                    ))}
+                </div>
+                <div className="submitrow">
+                  <input
+                    id="offer"
+                    required
+                    inputMode="decimal"
+                    disabled={bidding}
+                    value={amountRupees}
+                    placeholder={(minBidPaise / 100).toFixed(2)}
+                    onChange={(e) => {
+                      setAmountRupees(e.target.value);
+                      setBidError('');
+                      setBidNotice('');
+                    }}
+                  />
+                  <button disabled={disabled}>
+                    {bidding ? 'Sending…' : 'Place bid'}
+                  </button>
+                </div>
+                <p className="hint">
+                  Minimum {formatPaise(minBidPaise)} · Accepted bids are final.
+                </p>
+                {bidError && (
+                  <p className="urgent" role="alert">
+                    {bidError}
+                  </p>
+                )}
+                {bidNotice && accepted === price && (
+                  <p role="status" className="hint">
+                    {bidNotice}
+                  </p>
+                )}
+              </form>
+            ) : (
+              <p>
+                {scheduled
+                  ? 'Bidding opens soon'
+                  : active
+                    ? 'A verified buyer account is required to bid.'
+                    : 'Bidding is closed.'}
               </p>
             )}
-            <p className="mt-5 text-sm opacity-65">
-              Seller: {snapshot.sellerName}
-            </p>
-          </div>
-
-          {canBid && (
-            <form
-              className="campus-card rounded-[2rem] p-6 sm:p-8"
-              onSubmit={(event) => void submitBid(event)}
-            >
-              <h2 className="font-display text-2xl font-bold">Place a bid</h2>
-              <p className="mt-2 text-sm leading-6 opacity-70">
-                Minimum next bid: {formatPaise(minBidPaise)}. Enter a total bid
-                in rupees; the server confirms the final amount.
-              </p>
-              <label
-                className="mt-5 block text-sm font-semibold"
-                htmlFor="bid-amount"
-              >
-                Your bid (₹)
-                <input
-                  aria-describedby="bid-help"
-                  className="form-input mt-2"
-                  id="bid-amount"
-                  inputMode="decimal"
-                  onChange={(event) => setAmountRupees(event.target.value)}
-                  placeholder={(minBidPaise / 100).toFixed(2)}
-                  required
-                  value={amountRupees}
-                />
-              </label>
-              <p className="mt-2 text-xs opacity-60" id="bid-help">
-                Bids are final once accepted.
-              </p>
-              {bidError && (
-                <p
-                  className="mt-4 rounded-xl bg-clay/10 p-3 text-sm text-clay"
-                  role="alert"
-                >
-                  {bidError}
-                </p>
-              )}
-              {bidNotice && (
-                <p
-                  className="mt-4 rounded-xl bg-moss/10 p-3 text-sm text-moss dark:text-[#f0cd83]"
-                  role="status"
-                >
-                  {bidNotice}
-                </p>
-              )}
-              <button
-                className="mt-5 w-full rounded-full bg-ink px-5 py-3 font-bold text-paper hover:bg-moss disabled:cursor-not-allowed disabled:opacity-50 dark:bg-paper dark:text-ink"
-                disabled={bidding}
-                type="submit"
-              >
-                {bidding ? 'Sending bid…' : 'Place bid'}
-              </button>
-            </form>
-          )}
-          {!canBid && (
-            <div className="campus-card rounded-[2rem] p-6 sm:p-8">
-              <h2 className="font-display text-2xl font-bold">
-                {snapshot.status === 'scheduled'
-                  ? 'Bidding opens soon'
-                  : snapshot.status === 'active'
-                    ? 'Buyer role required'
-                    : 'Bidding is closed'}
-              </h2>
-              <p className="mt-2 text-sm leading-6 opacity-70">
-                {snapshot.status === 'scheduled'
-                  ? `Starts ${new Date(snapshot.startsAt).toLocaleString()}`
-                  : snapshot.status === 'active'
-                    ? 'Verified campus buyers can place a bid.'
-                    : 'This auction is no longer accepting bids.'}
-              </p>
-            </div>
-          )}
-        </aside>
-      </div>
-
-      <section
-        aria-labelledby="bid-feed-title"
-        className="campus-card rounded-[2rem] p-6 sm:p-8"
-      >
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-clay">
-              Live activity
-            </p>
-            <h2
-              className="mt-2 font-display text-3xl font-bold"
-              id="bid-feed-title"
-            >
-              Bid history
-            </h2>
-          </div>
-          <span className="text-sm opacity-60">
-            {String(bidRows.length)} recent bids
-          </span>
+          </section>
+          <section className="history">
+            <h2>Bid history</h2>
+            {recent.length === 0 ? (
+              <p>No bids yet.</p>
+            ) : (
+              <>
+                {points.length > 1 && (
+                  <figure>
+                    <svg
+                      viewBox="0 0 400 86"
+                      role="img"
+                      aria-label={
+                        'Recent bids in order, from ' +
+                        formatPaise(first) +
+                        ' to ' +
+                        formatPaise(price)
+                      }
+                    >
+                      {[8, 43, 78].map((y) => (
+                        <path
+                          key={y}
+                          d={'M4 ' + y + 'h392'}
+                          stroke="var(--border)"
+                          strokeDasharray="4 5"
+                        />
+                      ))}
+                      <polyline
+                        points={points.map((p) => p.join(',')).join(' ')}
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        fill="none"
+                      />
+                      {points.map(([x, y]) => (
+                        <circle
+                          key={x}
+                          cx={x}
+                          cy={y}
+                          r="3.6"
+                          fill="currentColor"
+                        />
+                      ))}
+                    </svg>
+                    <figcaption className="roomline">
+                      {formatPaise(first)}
+                      <span>Last {recent.length} bids</span>
+                      {formatPaise(price)}
+                    </figcaption>
+                  </figure>
+                )}
+                <ol>
+                  {bidRows
+                    .slice()
+                    .reverse()
+                    .map((row) => (
+                      <li key={row.key}>
+                        <strong>
+                          {amounts.has(row.amountPaise)
+                            ? 'You'
+                            : row.bidderLabel}
+                        </strong>
+                        <time>
+                          {new Date(row.timestamp).toLocaleTimeString('en-IN')}
+                        </time>
+                        <b>{formatPaise(row.amountPaise)}</b>
+                      </li>
+                    ))}
+                </ol>
+              </>
+            )}
+          </section>
         </div>
-        {bidRows.length === 0 ? (
-          <p className="mt-6 rounded-2xl bg-ink/5 p-5 text-sm opacity-70 dark:bg-paper/5">
-            No bids yet. Be the first to make an offer.
-          </p>
-        ) : (
-          <ol
-            aria-atomic="false"
-            aria-live="polite"
-            aria-relevant="additions"
-            className="mt-5 divide-y divide-ink/10 dark:divide-paper/10"
-          >
-            {[...bidRows].reverse().map((bid) => (
-              <li
-                className="flex items-center justify-between gap-4 py-4"
-                key={bid.key}
-              >
-                <div>
-                  <p className="font-semibold">{bid.bidderLabel}</p>
-                  <time
-                    className="mt-1 block text-xs opacity-60"
-                    dateTime={bid.timestamp}
-                  >
-                    {new Date(bid.timestamp).toLocaleString()}
-                  </time>
-                </div>
-                <p className="text-lg font-bold tabular-nums">
-                  {formatPaise(bid.amountPaise)}
-                </p>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      </div>
     </section>
   );
 }

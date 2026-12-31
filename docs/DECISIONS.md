@@ -158,3 +158,9 @@
   the same-college auction seller may submit it. Change-stream consumers send a
   public `auction.state` snapshot after handover metadata changes so the
   existing auction version remains in sync without exposing the code.
+
+## 2026-12-30 — Marketplace filters and account updates
+
+The browse page stores applied search, category, status, rupee bounds and sort in the URL. The client validates prices before converting them to integer paise. The API still controls college access and cursor pagination. Shared URLs can include search text, so avoid sensitive terms.
+
+Saved IDs stay in this browser under separate guest and student keys. The homepage and marketplace use one card component. Private account queries include the current student ID. While a handover code is present, the account and auction views refresh the buyer's bids every five seconds in the foreground. This uses the existing API without a new socket event. Account changes can take longer to appear during connection failures.

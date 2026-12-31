@@ -1,4 +1,11 @@
 import {
+  memberPageSchema,
+  reportsSchema,
+  sellerProfileSchema,
+} from '@campusbid/shared';
+import { threadSchema, unreadSchema, type ChatAction } from '@campusbid/shared';
+import { ratingResultSchema } from '@campusbid/shared';
+import {
   apiErrorResponseSchema,
   auctionDetailSchema,
   auctionHandoverResponseSchema,
@@ -383,3 +390,43 @@ export function bidErrorMessage(error: unknown): string {
       return 'We could not place your bid. Check the current auction and try again.';
   }
 }
+
+export function exchangeRating(id: string, score?: number) {
+  return requestJson(
+    '/auctions/' + encodeURIComponent(id) + '/rating',
+    ratingResultSchema,
+    score === undefined ? {} : { method: 'POST', body: { score } },
+  );
+}
+
+export function chat(id: string, body?: ChatAction) {
+  return requestJson(
+    '/auctions/' + encodeURIComponent(id) + '/messages',
+    threadSchema,
+    body ? { method: 'POST', body } : {},
+  );
+}
+export function unreadThreads() {
+  return requestJson('/me/unread', unreadSchema);
+}
+
+export const sellerProfile = (id: string) =>
+  requestJson(
+    '/auctions/' + encodeURIComponent(id) + '/seller',
+    sellerProfileSchema,
+  );
+export const reports = () =>
+  requestJson('/auctions/moderation/reports', reportsSchema);
+export const resolveReport = (auction: string, id: string) =>
+  requestJson('/auctions/moderation/review', messageResponseSchema, {
+    method: 'POST',
+    body: { auction, id },
+  });
+export const members = (page: number) =>
+  requestJson('/admin/users?page=' + page + '&pageSize=15', memberPageSchema);
+export const changeStatus = (id: string, suspend: boolean) =>
+  requestJson(
+    '/admin/users/' + encodeURIComponent(id) + (suspend ? '/ban' : '/unban'),
+    meResponseSchema,
+    { method: 'POST', body: {} },
+  );

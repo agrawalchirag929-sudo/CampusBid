@@ -182,3 +182,74 @@ export type CancelAuctionResponse = z.infer<typeof cancelAuctionResponseSchema>;
 
 export const apiErrorResponseSchema = z.object({ error: z.string() }).strict();
 export type ApiErrorResponse = z.infer<typeof apiErrorResponseSchema>;
+
+export const ratingInputSchema = z
+  .object({ score: z.number().int().min(1).max(5) })
+  .strict();
+export const ratingResultSchema = z
+  .object({
+    given: ratingInputSchema.shape.score.nullable(),
+    received: ratingInputSchema.shape.score.nullable(),
+  })
+  .strict();
+
+const messageId = z.string().uuid();
+export const chatActionSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('send'),
+      id: messageId,
+      text: z.string().trim().min(1).max(500),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('read'),
+      ids: z.array(messageId).min(1).max(200),
+    })
+    .strict(),
+  z.object({ action: z.literal('report'), id: messageId }).strict(),
+]);
+export type ChatAction = z.infer<typeof chatActionSchema>;
+export const threadSchema = z.array(
+  z
+    .object({
+      id: messageId,
+      text: z.string(),
+      mine: z.boolean(),
+      sentAt: z.string().datetime(),
+      reported: z.boolean(),
+      unread: z.boolean(),
+    })
+    .strict(),
+);
+export const unreadSchema = z.array(z.string());
+
+export const sellerProfileSchema = z
+  .object({
+    name: z.string(),
+    verified: z.boolean(),
+    joined: z.string().datetime(),
+    sales: z.number().int().nonnegative(),
+  })
+  .strict();
+export const reportsSchema = z.array(
+  z
+    .object({
+      auction: z.string(),
+      id: z.string().uuid(),
+      text: z.string(),
+      sentAt: z.string().datetime(),
+      sender: z.string(),
+      name: z.string(),
+      suspended: z.boolean(),
+      protectedAccount: z.boolean(),
+    })
+    .strict(),
+);
+export const resolveReportSchema = z
+  .object({
+    auction: z.string().regex(/^[a-f0-9]{24}$/),
+    id: z.string().uuid(),
+  })
+  .strict();

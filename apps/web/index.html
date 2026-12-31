@@ -8,6 +8,18 @@
       name="description"
       content="CampusBid: trusted campus auctions, built for student communities."
     />
+    <script>
+      try {
+        const t = localStorage.getItem('campusbid-theme');
+        if (
+          t === 'dark' ||
+          (!t && matchMedia('(prefers-color-scheme: dark)').matches)
+        )
+          document.documentElement.classList.add('dark');
+      } catch {
+        /* use default */
+      }
+    </script>
     <title>CampusBid - Good finds, fair starts</title>
   </head>
   <body>

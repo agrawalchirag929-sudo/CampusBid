@@ -73,3 +73,12 @@ export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;
 export type MessageResponse = z.infer<typeof messageResponseSchema>;
 export type AuthSessionResponse = z.infer<typeof authSessionResponseSchema>;
 export type MeResponse = z.infer<typeof meResponseSchema>;
+
+export const memberPageSchema = z
+  .object({
+    users: z.array(meResponseSchema),
+    page: z.number(),
+    pageSize: z.number(),
+    total: z.number(),
+  })
+  .strict();

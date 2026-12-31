@@ -13,6 +13,7 @@ import type {
 } from '@campusbid/auction-engine';
 import { assertAuctionTransition } from '@campusbid/auction-engine';
 import type {
+  ChatAction,
   AuctionDetail,
   AuctionHandoverResponse,
   AuctionListItem,
@@ -616,6 +617,292 @@ export class AuctionsService {
         },
       ];
     });
+  }
+
+  private async exchange(
+    auth: AuthContext,
+    auctionId: string,
+    completed: boolean,
+  ) {
+    const auction = await this.Auction.findOne(
+      collegeScopedFilter<AuctionFields>(auth, {
+        _id: new Types.ObjectId(auctionId),
+        ...(completed
+          ? { status: 'paid' as const, handoverConfirmedAt: { $ne: null } }
+          : { status: { $in: ['ended', 'paid'] } }),
+      }),
+    )
+      .lean()
+      .exec();
+    if (!auction?.winnerBidId) throw new ScopedResourceNotFoundError();
+    const winner = await this.Bid.findOne(
+      collegeScopedFilter<BidFields>(auth, {
+        _id: auction.winnerBidId,
+        auctionId: auction._id,
+      }),
+    )
+      .lean()
+      .exec();
+    if (!winner || winner.bidderId.equals(auction.sellerId))
+      throw new ScopedResourceNotFoundError();
+    const seller = auction.sellerId.toString() === auth.userId;
+    if (!seller && winner.bidderId.toString() !== auth.userId)
+      throw new ScopedResourceNotFoundError();
+    assertRole(auth.roles, seller ? 'SELLER' : 'BUYER');
+    const recipient = seller ? winner.bidderId : auction.sellerId;
+    return { auction, recipient };
+  }
+
+  private threads() {
+    return this.connection.collection<{
+      _id: string;
+      college: string;
+      members: string[];
+      messages: {
+        id: string;
+        sender: string;
+        to: string;
+        text: string;
+        sentAt: Date;
+        read: boolean;
+        reported: boolean;
+        reviewedAt?: Date;
+        reviewedBy?: string;
+      }[];
+    }>('exchange_threads');
+  }
+
+  async sellerProfile(auth: AuthContext, id: string) {
+    const auction = await this.Auction.findOne(
+      collegeScopedFilter<AuctionFields>(auth, { _id: new Types.ObjectId(id) }),
+    )
+      .lean()
+      .exec();
+    if (!auction) throw new ScopedResourceNotFoundError();
+    const [seller, sales] = await Promise.all([
+      this.User.findOne(
+        collegeScopedFilter<UserFields>(auth, { _id: auction.sellerId }),
+      )
+        .select('name createdAt emailVerifiedAt status')
+        .lean()
+        .exec(),
+      this.Auction.countDocuments(
+        collegeScopedFilter<AuctionFields>(auth, {
+          sellerId: auction.sellerId,
+          status: 'paid',
+          handoverConfirmedAt: { $ne: null },
+        }),
+      ).exec(),
+    ]);
+    if (!seller) throw new ScopedResourceNotFoundError();
+    return {
+      name: seller.name,
+      joined: seller.createdAt.toISOString(),
+      verified: !!seller.emailVerifiedAt && seller.status === 'active',
+      sales,
+    };
+  }
+
+  async reports(auth: AuthContext) {
+    assertRole(auth.roles, 'ADMIN');
+    const flags = await this.threads()
+      .aggregate<{
+        auction: string;
+        id: string;
+        text: string;
+        sentAt: Date;
+        sender: string;
+      }>([
+        {
+          $match: {
+            college: auth.collegeId,
+            messages: {
+              $elemMatch: { reported: true, reviewedAt: { $exists: false } },
+            },
+          },
+        },
+        { $unwind: '$messages' },
+        {
+          $match: {
+            'messages.reported': true,
+            'messages.reviewedAt': { $exists: false },
+          },
+        },
+        { $sort: { 'messages.sentAt': 1, _id: 1 } },
+        { $limit: 50 },
+        {
+          $project: {
+            _id: 0,
+            auction: '$_id',
+            id: '$messages.id',
+            text: '$messages.text',
+            sentAt: '$messages.sentAt',
+            sender: '$messages.sender',
+          },
+        },
+      ])
+      .toArray();
+    const people = await this.User.find(
+      collegeScopedFilter<UserFields>(auth, {
+        _id: { $in: flags.map((f) => new Types.ObjectId(f.sender)) },
+      }),
+    )
+      .select('name status roles')
+      .lean()
+      .exec();
+    const byId = new Map(people.map((u) => [u._id.toString(), u]));
+    return flags.map((f) => {
+      const user = byId.get(f.sender);
+      return {
+        ...f,
+        name: user?.name ?? 'Unavailable account',
+        suspended: user?.status === 'banned',
+        protectedAccount: !user || user.roles.includes('ADMIN'),
+      };
+    });
+  }
+
+  async resolveReport(auth: AuthContext, auction: string, id: string) {
+    assertRole(auth.roles, 'ADMIN');
+    const result = await this.threads().updateOne(
+      {
+        _id: auction,
+        college: auth.collegeId,
+        messages: {
+          $elemMatch: { id, reported: true, reviewedAt: { $exists: false } },
+        },
+      },
+      {
+        $set: {
+          'messages.$.reviewedAt': new Date(),
+          'messages.$.reviewedBy': auth.userId,
+        },
+      },
+    );
+    if (!result.matchedCount) throw new ScopedResourceNotFoundError();
+    return { message: 'Report reviewed' };
+  }
+
+  async unread(auth: AuthContext) {
+    const rows = await this.threads()
+      .find(
+        {
+          college: auth.collegeId,
+          members: auth.userId,
+          messages: { $elemMatch: { to: auth.userId, read: false } },
+        },
+        { projection: { _id: 1 } },
+      )
+      .toArray();
+    return rows.map((row) => row._id);
+  }
+
+  async chat(auth: AuthContext, auctionId: string, action?: ChatAction) {
+    const { auction, recipient } = await this.exchange(auth, auctionId, false);
+    const to = recipient.toString(),
+      sender = auth.userId;
+    const threads = this.threads();
+    const scope = { _id: auction._id.toString(), college: auth.collegeId };
+    if (action?.action === 'send') {
+      await threads.updateOne(
+        scope,
+        { $setOnInsert: { members: [sender, to], messages: [] } },
+        { upsert: true },
+      );
+      const result = await threads.updateOne(
+        {
+          ...scope,
+          'messages.id': { $ne: action.id },
+          'messages.199': { $exists: false },
+        },
+        {
+          $push: {
+            messages: {
+              id: action.id,
+              sender,
+              to,
+              text: action.text,
+              sentAt: new Date(),
+              read: false,
+              reported: false,
+            },
+          },
+        },
+      );
+      if (!result.modifiedCount) {
+        const duplicate = await threads.findOne({
+          ...scope,
+          messages: {
+            $elemMatch: { id: action.id, sender, text: action.text },
+          },
+        });
+        if (!duplicate)
+          throw new AuctionRequestError(
+            409,
+            'Message conflict or conversation full',
+          );
+      }
+      this.connection.emit('exchange.changed', to);
+      this.connection.emit('exchange.changed', sender);
+    } else if (action?.action === 'read') {
+      await threads.updateOne(
+        scope,
+        { $set: { 'messages.$[item].read': true } },
+        {
+          arrayFilters: [{ 'item.to': sender, 'item.id': { $in: action.ids } }],
+        },
+      );
+    } else if (action?.action === 'report') {
+      const result = await threads.updateOne(
+        { ...scope, messages: { $elemMatch: { id: action.id, to: sender } } },
+        { $set: { 'messages.$.reported': true } },
+      );
+      if (!result.matchedCount) throw new ScopedResourceNotFoundError();
+    }
+    const row = await threads.findOne(scope);
+    return (row?.messages ?? []).map((m) => ({
+      id: m.id,
+      text: m.text,
+      mine: m.sender === sender,
+      sentAt: m.sentAt.toISOString(),
+      reported: m.to === sender && m.reported,
+      unread: m.to === sender && !m.read,
+    }));
+  }
+
+  async rating(auth: AuthContext, auctionId: string, score?: number) {
+    const { auction, recipient } = await this.exchange(auth, auctionId, true);
+    const ratings = this.connection.collection<{
+      _id: string;
+      score: number;
+      recipient: Types.ObjectId;
+      createdAt: Date;
+    }>('exchange_ratings');
+    const key = (user: string) => auction._id.toString() + ':' + user;
+    const _id = key(auth.userId);
+    // MongoDB's unique _id makes the first submission final even on simultaneous requests.
+    if (score !== undefined) {
+      try {
+        await ratings.insertOne({
+          _id,
+          recipient,
+          score,
+          createdAt: new Date(),
+        });
+      } catch (error) {
+        if (!(
+          error instanceof Error &&
+          'code' in error &&
+          error.code === 11000
+        ))
+          throw error;
+      }
+    }
+    const given = await ratings.findOne({ _id });
+    const received = given
+      ? await ratings.findOne({ _id: key(recipient.toString()) })
+      : null;
+    return { given: given?.score ?? null, received: received?.score ?? null };
   }
 
   async confirmHandover(

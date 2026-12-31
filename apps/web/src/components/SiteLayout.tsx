@@ -1,3 +1,6 @@
+import { Icon } from './MarketIcon';
+import '../market.css';
+import '../dashboard.css';
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
@@ -5,7 +8,12 @@ import { useAuth } from '../auth/AuthContext';
 type Theme = 'light' | 'dark';
 
 function getInitialTheme(): Theme {
-  const saved = window.localStorage.getItem('campusbid-theme');
+  let saved;
+  try {
+    saved = window.localStorage.getItem('campusbid-theme');
+  } catch {
+    saved = null;
+  }
   if (saved === 'light' || saved === 'dark') return saved;
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches
     ? 'dark'
@@ -21,7 +29,14 @@ export function SiteLayout() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
-    window.localStorage.setItem('campusbid-theme', theme);
+    document
+      .querySelector('meta[name=theme-color]')
+      ?.setAttribute('content', theme === 'dark' ? '#191817' : '#fffaf2');
+    try {
+      window.localStorage.setItem('campusbid-theme', theme);
+    } catch {
+      /* Keep the choice in memory when storage is unavailable. */
+    }
   }, [theme]);
 
   useEffect(() => {
@@ -40,121 +55,117 @@ export function SiteLayout() {
     }
   };
 
+  const home = location.pathname === '/';
+  const sell = !user || roles.includes('SELLER');
+  const saved = '/?saved=1';
+  const account = user ? '/me' : '/login';
+  const params = new URLSearchParams(location.search);
   return (
-    <div className="site-grid min-h-screen bg-paper text-ink transition-colors dark:bg-[#14231f] dark:text-[#ece8dc]">
-      <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-4 sm:px-7">
-        <header className="flex items-center justify-between gap-3 border-b border-ink/15 py-4 dark:border-paper/15">
-          <Link
-            aria-label="CampusBid home"
-            className="flex items-center gap-3"
-            to="/"
-          >
-            <span className="grid size-11 place-items-center rounded-t-2xl rounded-b-md border-2 border-ink bg-moss text-sm font-black tracking-tight text-paper dark:border-paper dark:bg-[#284c40]">
-              CB
-            </span>
-            <span>
-              <span className="block font-display text-xl font-bold leading-none sm:text-2xl">
-                CampusBid
-              </span>
-              <span className="mt-1 hidden text-[0.62rem] font-bold uppercase tracking-[0.18em] opacity-60 sm:block">
-                A fair start for good finds
-              </span>
-            </span>
+    <div className="market">
+      <header className="mast">
+        <div className="wrap mastrow">
+          <Link className="wordmark" to="/">
+            CampusBid
           </Link>
-
-          <nav
-            aria-label="Main navigation"
-            className="flex flex-wrap items-center justify-end gap-2 sm:gap-5"
-          >
-            <Link
-              className="rounded-full px-2 py-2 text-xs font-semibold hover:text-clay sm:px-0 sm:text-sm"
-              to="/auctions"
-            >
-              Browse
-            </Link>
-            {user ? (
-              <>
-                {roles.includes('SELLER') && (
-                  <Link
-                    className="rounded-full px-2 py-2 text-xs font-semibold hover:text-clay sm:px-0 sm:text-sm"
-                    to="/auctions/new"
-                  >
-                    Sell
-                  </Link>
-                )}
-                {roles.includes('ADMIN') && (
-                  <Link
-                    className="hidden text-sm font-semibold hover:text-clay sm:inline"
-                    to="/me#roles"
-                  >
-                    Admin
-                  </Link>
-                )}
-                <Link
-                  className="rounded-full border border-ink/20 px-3 py-2 text-xs font-semibold hover:bg-ink/5 dark:border-paper/20 dark:hover:bg-paper/10 sm:text-sm"
-                  to="/me"
-                >
-                  My account
-                </Link>
-                <button
-                  className="rounded-full px-2 py-2 text-xs font-semibold opacity-75 hover:opacity-100 sm:px-0 sm:text-sm"
-                  onClick={() => void handleLogout()}
-                  type="button"
-                >
-                  Sign out
-                </button>
-              </>
-            ) : (
-              <>
-                <Link
-                  className="rounded-full px-2 py-2 text-xs font-semibold hover:text-clay sm:px-0 sm:text-sm"
-                  to="/login"
-                >
-                  Sign in
-                </Link>
-                <Link
-                  className="rounded-full bg-ink px-4 py-2 text-sm font-bold text-paper shadow-sm hover:bg-moss dark:bg-paper dark:text-ink"
-                  to="/signup"
-                >
-                  Join campus
-                </Link>
-              </>
-            )}
-            <button
-              aria-label={
-                theme === 'dark'
-                  ? 'Switch to light mode'
-                  : 'Switch to dark mode'
-              }
-              className="grid size-10 place-items-center rounded-full border border-ink/20 text-lg hover:bg-ink/5 dark:border-paper/20 dark:hover:bg-paper/10"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              type="button"
-            >
-              <span aria-hidden="true">{theme === 'dark' ? '☼' : '☾'}</span>
-            </button>
-          </nav>
-        </header>
-
-        {logoutNotice && (
-          <p
-            className="mt-3 rounded-xl border border-clay/30 bg-clay/10 px-4 py-3 text-sm"
-            role="alert"
-          >
-            {logoutNotice}
-          </p>
-        )}
-
-        <main className="flex-1 py-8 sm:py-12">
-          <Outlet />
-        </main>
-
-        <footer className="flex flex-col gap-3 border-t border-ink/15 py-6 text-xs opacity-70 dark:border-paper/15 sm:flex-row sm:items-center sm:justify-between">
-          <span>Built for campus communities. Designed for trust.</span>
-          <span className="font-semibold uppercase tracking-[0.16em]">
-            BMSCE and beyond
+          <span className="campus">
+            <Icon name="pin" /> {user?.email.split('@')[1] ?? 'Campus'}
           </span>
-        </footer>
-      </div>
+          <form
+            key={location.key}
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = String(
+                new FormData(e.currentTarget).get('q') || '',
+              ).trim();
+              if (user) {
+                const next = new URLSearchParams(
+                  location.pathname === '/auctions' ? location.search : '',
+                );
+                if (q) next.set('q', q);
+                else next.delete('q');
+                navigate({ pathname: '/auctions', search: next.toString() });
+              } else navigate(q ? '/?q=' + encodeURIComponent(q) : '/');
+            }}
+          >
+            <button aria-label="Search">
+              <Icon name="search" />
+            </button>
+            <input
+              type="search"
+              name="q"
+              maxLength={100}
+              defaultValue={params.get('q') || ''}
+              placeholder="Search campus"
+              aria-label="Search campus"
+            />
+          </form>
+          <Link className="wide" to="/auctions">
+            Browse
+          </Link>
+          <Link className="wide" aria-label="Saved auctions" to={saved}>
+            <Icon name="heart" />
+          </Link>
+          <button
+            className="mode"
+            aria-label={
+              theme === 'dark' ? 'Switch to day theme' : 'Switch to night theme'
+            }
+            title={theme === 'dark' ? 'Day theme' : 'Night theme'}
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+          </button>
+          <Link to={account}>{user ? 'Dashboard' : 'Sign in'}</Link>
+          {user && (
+            <button className="wide" onClick={() => void handleLogout()}>
+              Sign out
+            </button>
+          )}
+          {sell && (
+            <Link className="wide action" to="/auctions/new">
+              Sell
+            </Link>
+          )}
+        </div>
+      </header>
+      {logoutNotice && <p role="alert">{logoutNotice}</p>}
+      <main className={home ? 'store' : 'wrap py-8 flex-1'}>
+        <Outlet />
+      </main>
+      <footer className="wrap foot">
+        <Link to="/">CampusBid</Link>
+        {user ? (
+          <button onClick={() => void handleLogout()}>Sign out</button>
+        ) : (
+          <Link to="/signup">Join campus →</Link>
+        )}
+        {roles.includes('ADMIN') && <Link to="/me?view=Profile">Admin</Link>}
+      </footer>
+      <nav className="dock" aria-label="Main navigation">
+        <Link to="/">
+          <Icon name="home" />
+          Home
+        </Link>
+        <Link to="/auctions">
+          <Icon name="search" />
+          Browse
+        </Link>
+        <Link to={saved}>
+          <Icon name="heart" filled={home && params.has('saved')} />
+          Saved
+        </Link>
+        {sell && (
+          <Link to="/auctions/new">
+            <Icon name="sell" />
+            Sell
+          </Link>
+        )}
+        <Link to={account}>
+          <Icon name="account" />
+          Account
+        </Link>
+      </nav>
     </div>
   );
 }

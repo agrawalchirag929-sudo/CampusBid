@@ -125,6 +125,7 @@ export type AuctionLeaveAck =
   { ok: true } | { ok: false; error: 'NOT_JOINED' | 'INVALID_PAYLOAD' };
 
 export interface RealtimeServerToClientEvents {
+  'exchange.changed': () => void;
   'auction.state': (event: AuctionStateEvent) => void;
   'bid.placed': (event: BidPlacedEvent) => void;
   'auction.activated': (event: AuctionActivatedEvent) => void;

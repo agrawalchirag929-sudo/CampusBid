@@ -1,0 +1,330 @@
+.market .campus {
+  max-width: 13vw;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.dashboard {
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr);
+  gap: 4vw;
+  max-width: 1280px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.dashboard aside {
+  border-right: 1px solid var(--border);
+  padding-right: 16px;
+}
+.dashboard nav {
+  display: grid;
+  gap: 4px;
+}
+.dashboard nav > *,
+.collapseNav {
+  padding: 11px 14px;
+  text-align: left;
+  border-radius: 7px;
+  font-size: 15px;
+}
+.dashboard nav [aria-current],
+.dashboard nav > *:hover {
+  color: var(--accent);
+  background: var(--tile);
+}
+.dashboard .collapseNav {
+  font-weight: 700;
+  margin-bottom: 22px;
+}
+.dhead,
+.attention {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.dashboard h1,
+.dashboard h2 {
+  font:
+    bold clamp(30px, 4vw, 50px)/1.12 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  margin-top: 6px;
+}
+.dashboard h2 {
+  font-size: 26px;
+}
+.dashboard small {
+  display: block;
+  color: var(--sub);
+  font-size: 14px;
+}
+.dashboard .dcta {
+  background: var(--accent);
+  color: var(--bg);
+  padding: 12px 17px;
+  border-radius: 7px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dmetrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid var(--border);
+  margin: 24px 0;
+}
+.dmetrics button {
+  text-align: left;
+  padding: 20px 4px;
+}
+.dmetrics strong {
+  font-size: 26px;
+  letter-spacing: -0.03em;
+}
+.dashboard .attention,
+.dcode {
+  background: var(--tile);
+  padding: 14px 18px;
+  margin: 8px 0;
+  border-radius: 8px;
+  font-size: 14px;
+  width: 100%;
+  text-align: left;
+}
+.dhead button,
+.attention b,
+.dmain section p a,
+.similar,
+.dmetrics button:hover,
+.savequery,
+.dcode summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.dmain section,
+.dashboard input.form-input {
+  margin-top: 26px;
+}
+.dmain section .dhead {
+  margin-bottom: 10px;
+}
+.dmain section p {
+  margin: 12px 0;
+}
+.drow {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.drow:hover strong {
+  text-decoration: underline;
+}
+.drow img,
+.monogram {
+  width: 60px;
+  height: 50px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.monogram {
+  display: grid;
+  place-items: center;
+  font: 24px Georgia;
+  background: var(--tile);
+}
+.drow div:last-child {
+  text-align: right;
+  text-transform: capitalize;
+}
+.drow small {
+  margin-top: 3px;
+}
+.similar,
+.savequery {
+  display: inline-block;
+  margin: 6px 0 15px;
+  font-size: 14px;
+}
+.savequery {
+  margin: 12px 0 0;
+}
+@media (min-width: 961px) {
+  .dashboard.compact {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .dashboard.compact nav {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .dashboard {
+    display: block;
+  }
+  .dashboard aside {
+    border: 0;
+    padding: 0;
+  }
+  .dashboard .collapseNav,
+  .market .campus {
+    display: none;
+  }
+  .dashboard nav {
+    display: flex;
+    overflow: auto;
+    white-space: nowrap;
+    margin-bottom: 18px;
+  }
+  .dashboard nav > * {
+    padding: 9px;
+    font-size: 14px;
+  }
+  .dashboard .dcta {
+    font-size: 13px;
+    padding: 10px;
+  }
+  .dashboard small {
+    font-size: 12px;
+  }
+  .drow {
+    grid-template-columns: 42px minmax(0, 1fr) minmax(0, 30%);
+    font-size: 14px;
+    gap: 9px;
+  }
+  .drow img,
+  .monogram {
+    width: 42px;
+    height: 42px;
+  }
+  .dmetrics {
+    grid-template-columns: 1fr 1fr;
+    margin: 14px 0;
+  }
+  .dmetrics button {
+    padding: 10px 0;
+  }
+  .dmetrics strong {
+    font-size: 22px;
+  }
+  .attention {
+    flex-wrap: wrap;
+  }
+  .dashboard h2 {
+    font-size: 22px;
+  }
+}
+
+.finds .banner {
+  margin-top: 0;
+  border-radius: 10px;
+  height: clamp(175px, 17vw, 330px);
+}
+.finds .banner h2 {
+  font-size: clamp(38px, 4vw, 68px);
+  margin: 0 0 16px;
+}
+.finds .shelf {
+  width: 100%;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 24px;
+}
+.finds .shelf h2 {
+  font-size: 32px;
+  margin: 0;
+}
+@media (max-width: 1050px) {
+  .finds .lots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .finds .banner {
+    background-position: 63% center;
+    height: 158px;
+  }
+  .finds .banner h2 {
+    max-width: 42%;
+    font-size: 32px;
+    margin-bottom: 10px;
+  }
+  .finds .shelf h2 {
+    font-size: 26px;
+  }
+}
+
+.exchangeRating {
+  margin: 0 0 20px;
+}
+.exchangeRating select {
+  color: inherit;
+  background: var(--tile);
+  padding: 8px;
+  border-radius: 6px;
+  margin: 4px 8px;
+}
+.exchangeRating button:disabled {
+  opacity: 0.55;
+}
+.exchangeRating small {
+  margin-top: 6px;
+}
+.exchangeChat {
+  margin: 4px 0 14px;
+}
+.thread {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 10px 0;
+}
+.thread [role='log'] {
+  max-height: 310px;
+  overflow: auto;
+  margin: 14px 0;
+}
+.thread article {
+  background: var(--tile);
+  padding: 10px 14px;
+  width: fit-content;
+  max-width: 85%;
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+.thread article.mine {
+  margin-left: auto;
+  border-right: 3px solid var(--accent);
+}
+.thread article button {
+  font-size: 12px;
+  color: var(--accent);
+}
+.thread form {
+  display: flex;
+  gap: 8px;
+}
+.thread input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--border);
+  background: transparent;
+  padding: 10px;
+  border-radius: 8px;
+}
+.moderation article {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.moderation blockquote {
+  background: var(--tile);
+  padding: 12px;
+  margin: 12px 0;
+  white-space: pre-wrap;
+}
+.moderation button:disabled {
+  opacity: 0.5;
+}

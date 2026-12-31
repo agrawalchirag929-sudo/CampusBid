@@ -1,3 +1,4 @@
+import { InstitutionRequest } from '../components/InstitutionRequest';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { signupSchema } from '@campusbid/shared';
@@ -64,7 +65,7 @@ export function SignupPage() {
     <section className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
       <div className="px-1">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-clay">
-          Start with your college email
+          Start with your institution email
         </p>
         <h1 className="mt-4 max-w-md font-display text-5xl font-bold leading-[1.02] sm:text-6xl">
           Your campus,
@@ -76,6 +77,7 @@ export function SignupPage() {
           college.
         </p>
         <div className="mt-8 h-1 w-28 paper-rule" />
+        <InstitutionRequest />
       </div>
 
       <form
@@ -103,7 +105,7 @@ export function SignupPage() {
             />
           </label>
           <label className="block text-sm font-semibold" htmlFor="signup-email">
-            College email *
+            Institution email *
             <input
               autoComplete="email"
               className="form-input mt-2"
@@ -111,13 +113,13 @@ export function SignupPage() {
               onChange={(event) =>
                 setForm({ ...form, email: event.target.value })
               }
-              placeholder="you@college.edu"
+              placeholder="you@institution.edu"
               required
               type="email"
               value={form.email}
             />
             <span className="mt-2 block text-xs font-normal opacity-65">
-              Use the email address issued by your college.
+              Use the email address issued by your institution.
             </span>
           </label>
           <label

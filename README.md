@@ -69,3 +69,36 @@ pnpm lint
 pnpm typecheck
 pnpm test
 ```
+
+## Joining from another institution
+
+Anyone can request an institution on the signup screen. A request only adds a domain to the review queue. Before approval, independently verify the institution name and exact student email domains with its official directory or IT office. Never approve shared public email providers. With the API environment configured, run these commands from apps/api, replacing the example with verified values.
+
+```sh
+pnpm institutions list
+pnpm institutions approve example "Example Institute" students.example.edu
+```
+
+Pass additional verified domains for the same institution as extra arguments on that command. Approval creates a new institution. Students can then sign up and verify their email. Listings stay within that institution.
+
+## Dashboard
+
+One verified account can buy and sell. Searches are saved per account in the current browser. List similar starts a new draft with fresh photos and dates required. Sales value counts confirmed handovers and does not track bank settlements.
+
+Dashboard Overview also shows Campus finds and the four soonest-ending active auctions for the signed-in institution.
+
+After a confirmed handover, open Dashboard → Exchanges to rate the other participant from 1 to 5. Each participant can submit once. Both scores become visible to the pair after both submit. Ratings are private and do not affect public profiles.
+
+## Private exchange chat
+
+After an auction ends, the winning bidder and seller can open Dashboard → Exchanges and choose Message buyer or Message seller. Agree on a public pickup point and share the collection code only at handover. Each conversation holds up to 200 messages of 500 characters each, including after collection.
+
+Socket.IO signals a change to each participant’s dashboard. The authenticated API returns the conversation. Open chats also refresh every eight seconds and unread indicators every fifteen seconds, including across API instances. Set VITE_SOCKET_URL for a separate realtime host.
+
+Report flags a received message for campus administrators. It does not expose the surrounding conversation.
+
+## Trust and moderation
+
+On an auction, expand Seller profile for the campus email verification badge, join month and number of confirmed handovers. Verification means the member verified their institution email. It does not prove current enrolment. Profile shows the signed-in member's own collection and sale counts. Ratings remain visible only to the exchange participants.
+
+Administrators can open Dashboard → Moderation to review the first 50 outstanding flags from their institution. Mark reviewed records the reviewer and date and removes that message from the queue. It does not suspend the sender or delete the message. Suspend access and Restore access are separate actions, also available through Manage members. Administrator accounts are protected from these controls. Suspension revokes refresh sessions and blocks authenticated API access. A connected socket may remain open until token expiry.

@@ -370,7 +370,12 @@ export function createRealtimeServer(
     }
   });
 
+  const notify = (user: string) => {
+    io.to('exchange:' + user).emit('exchange.changed');
+  };
+  options.connection.on('exchange.changed', notify);
   io.on('connection', (socket: CampusSocket) => {
+    void socket.join('exchange:' + socket.data.auth.userId);
     const expirationTimer = setTimeout(
       () => socket.disconnect(true),
       Math.max(0, socket.data.expiresAt - Date.now()),
@@ -533,6 +538,7 @@ export function createRealtimeServer(
     start: () => stream.start(),
     restartChangeStream: () => stream.restart(),
     close: async () => {
+      options.connection.off('exchange.changed', notify);
       await stream.close();
       await new Promise<void>((resolve) => io.close(() => resolve()));
     },

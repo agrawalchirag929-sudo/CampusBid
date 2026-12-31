@@ -10,6 +10,7 @@ const MAX_LIVE_BIDS = 100;
 
 export interface AuctionRealtimeState {
   snapshot: AuctionDetail;
+  viewers?: number;
   liveBids: BidPlacedEvent[];
   clockOffsetMs: number;
   replayRequested: boolean;
@@ -73,6 +74,7 @@ function applyEvent(
 ): AuctionRealtimeState {
   if (event.type === 'room.viewers') {
     return {
+      viewers: event.viewers,
       ...state,
       clockOffsetMs: serverClockOffset(event.serverTime, receivedAt),
     };

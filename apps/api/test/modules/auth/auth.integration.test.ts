@@ -531,6 +531,19 @@ describe('authentication and college-scoped API', () => {
     });
     const adminLogin = await login(admin.email).expect(200);
     const adminAccess = adminLogin.body.accessToken as string;
+    await request(api)
+      .post('/admin/users/' + admin._id.toString() + '/ban')
+      .set('Authorization', 'Bearer ' + adminAccess)
+      .expect(404);
+    const peer = await createUser({
+      email: email('peer-admin'),
+      collegeId: collegeA,
+      roles: ['ADMIN'],
+    });
+    await request(api)
+      .post('/admin/users/' + peer._id.toString() + '/ban')
+      .set('Authorization', 'Bearer ' + adminAccess)
+      .expect(404);
     const sameCollegeLogin = await login(sameCollege.email).expect(200);
     const sameCollegeRefresh = cookieFrom(sameCollegeLogin);
 
@@ -591,4 +604,33 @@ describe('authentication and college-scoped API', () => {
       .expect(404);
     expect(user.collegeId.toString()).not.toBe(auction.collegeId.toString());
   });
+});
+
+it('queues an institution once without activating it and supports verified students at a second campus', async () => {
+  const info = { name: 'Example Institute', domain: 'Students.Example.edu' };
+  await request(api)
+    .post('/institutions')
+    .send({ ...info, domain: '@invalid' })
+    .expect(400);
+  for (let i = 0; i < 2; i++)
+    await request(api).post('/institutions').send(info).expect(202);
+  expect(
+    await mongoose.connection
+      .collection('institution_requests')
+      .countDocuments(),
+  ).toBe(1);
+  expect(
+    await createCollegeModel(mongoose.connection).exists({
+      emailDomains: 'students.example.edu',
+    }),
+  ).toBeNull();
+  await request(api)
+    .post('/institutions')
+    .send({ ...info, domain: 'other.edu' })
+    .expect(200);
+  const { userEmail } = await signUpAndVerify('bothroles@other.edu');
+  expect(
+    (await createUserModel(mongoose.connection).findOne({ email: userEmail }))
+      ?.roles,
+  ).toEqual(['BUYER', 'SELLER']);
 });

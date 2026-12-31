@@ -107,7 +107,7 @@ export function LoginPage() {
         <h2 className="font-display text-3xl font-bold">Sign in</h2>
         <div className="mt-7 space-y-5">
           <label className="block text-sm font-semibold" htmlFor="login-email">
-            College email
+            Institution email
             <input
               autoComplete="email"
               className="form-input mt-2"
@@ -115,7 +115,7 @@ export function LoginPage() {
               onChange={(event) =>
                 setForm({ ...form, email: event.target.value })
               }
-              placeholder="you@college.edu"
+              placeholder="you@institution.edu"
               required
               type="email"
               value={form.email}
