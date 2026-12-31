@@ -1,3 +1,4 @@
+import { ratingResultSchema } from '@campusbid/shared';
 import {
   apiErrorResponseSchema,
   auctionDetailSchema,
@@ -382,4 +383,12 @@ export function bidErrorMessage(error: unknown): string {
     default:
       return 'We could not place your bid. Check the current auction and try again.';
   }
+}
+
+export function exchangeRating(id: string, score?: number) {
+  return requestJson(
+    '/auctions/' + encodeURIComponent(id) + '/rating',
+    ratingResultSchema,
+    score === undefined ? {} : { method: 'POST', body: { score } },
+  );
 }

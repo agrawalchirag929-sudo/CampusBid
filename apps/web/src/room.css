@@ -1,0 +1,309 @@
+.room {
+  max-width: 1160px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.roomline,
+.submitrow,
+.quick,
+.thumbs,
+.history li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.roomline {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.room > .roomline {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 18px;
+  color: var(--sub);
+}
+.room a:hover {
+  text-decoration: underline;
+}
+.signal:before {
+  content: '';
+  display: inline-block;
+  background: #41976b;
+  border-radius: 100%;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+}
+.roomgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(370px, 1fr);
+  gap: 6%;
+  margin-top: 30px;
+}
+.room h1,
+.room h2 {
+  font:
+    700 clamp(32px, 3.4vw, 50px)/1.08 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  margin: 10px 0 22px;
+}
+.room h2 {
+  font-size: 30px;
+  margin: 26px 0 14px;
+}
+.eyebrow {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+.mainphoto,
+.nophoto {
+  width: 100%;
+  background-color: var(--tile);
+  border-radius: 12px;
+  object-fit: contain;
+  max-height: 435px;
+}
+.thumbs {
+  margin-top: 12px;
+  overflow: auto;
+}
+.thumbs button {
+  flex: none;
+  border: 2px solid transparent;
+  padding: 2px;
+  border-radius: 9px;
+}
+.thumbs [aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.thumbs img {
+  width: 60px;
+  height: 48px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+.nophoto {
+  padding: 24px;
+  color: var(--sub);
+}
+.seller {
+  margin: 16px 0 6px;
+}
+.description,
+.when,
+.history time,
+figcaption,
+.hint,
+.room small {
+  color: var(--sub);
+}
+.description {
+  white-space: pre-wrap;
+}
+.offer {
+  padding: clamp(18px, 2vw, 30px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg), white 30%);
+}
+.dark .offer {
+  background: #242220;
+}
+.offer small {
+  font-size: 14px;
+}
+.price,
+.timing time {
+  display: block;
+  font-size: clamp(26px, 2.6vw, 38px);
+  letter-spacing: -0.04em;
+  line-height: 1.4;
+}
+.timing {
+  text-align: right;
+  flex: none;
+}
+.timing time {
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-transform: capitalize;
+}
+.when {
+  font-size: 13px;
+  margin-top: 5px;
+}
+.offer form {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.offer label,
+.positive,
+.urgent {
+  font-weight: 600;
+}
+.positive,
+.urgent {
+  margin-top: 10px;
+}
+.positive {
+  color: #21724a;
+}
+.dark .positive {
+  color: #8fe6b2;
+}
+.urgent {
+  color: var(--accent);
+}
+.quick {
+  margin: 10px 0 14px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.quick button,
+.submitrow input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  padding: 11px 4px;
+  font-size: 15px;
+}
+.quick button:hover,
+.quick button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.submitrow input {
+  padding: 12px;
+  font-size: 18px;
+}
+.submitrow button {
+  background: var(--accent);
+  color: var(--bg);
+  border-radius: 7px;
+  padding: 14px 22px;
+  font-weight: 600;
+}
+.offer button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.history figure {
+  color: var(--accent);
+  margin-bottom: 14px;
+}
+.history figcaption {
+  font-size: 12px;
+}
+.history ol {
+  max-height: 275px;
+  overflow: auto;
+}
+.history li {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.history b {
+  margin-left: auto;
+}
+.history time {
+  font-size: 12px;
+}
+@keyframes raisePrice {
+  from {
+    transform: translateY(5px);
+    color: var(--accent);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .price {
+    animation: raisePrice 0.45s ease-out;
+  }
+}
+@media (max-width: 800px) {
+  .roomgrid {
+    display: block;
+    margin-top: 18px;
+  }
+  .offer {
+    margin-top: 18px;
+  }
+  .mainphoto {
+    max-height: 235px;
+  }
+  .room h1 {
+    font-size: 29px;
+    margin: 6px 0 14px;
+  }
+  .roomline {
+    font-size: 13px;
+  }
+  .description {
+    max-height: 100px;
+    overflow: auto;
+  }
+  .timing time {
+    font-size: 20px;
+  }
+  .offer {
+    padding: 15px;
+  }
+  .submitrow button {
+    padding-inline: 14px;
+  }
+  .room > .roomline {
+    padding-bottom: 10px;
+  }
+}
+@media (max-width: 680px) {
+  .market main:has(.room) {
+    padding-block: 12px;
+  }
+  .room .mainphoto {
+    max-height: clamp(104px, 19dvh, 175px);
+  }
+  .room h1 {
+    font-size: 24px;
+    margin: 4px 0 8px;
+  }
+  .roomgrid {
+    margin-top: 10px;
+  }
+  .room .seller {
+    font-size: 14px;
+    margin: 8px 0 3px;
+  }
+  .room .description {
+    font-size: 14px;
+    max-height: 44px;
+  }
+  .room .offer {
+    margin-top: 12px;
+  }
+  .room .offer form {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  .room .quick {
+    margin: 6px 0 8px;
+  }
+  .room .submitrow {
+    scroll-margin-bottom: 100px;
+  }
+  .room input {
+    scroll-margin-bottom: 100px;
+  }
+  .room .positive,
+  .room .urgent {
+    margin-top: 4px;
+  }
+}

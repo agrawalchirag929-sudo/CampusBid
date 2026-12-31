@@ -1,5 +1,6 @@
+import { myAuctionSchema } from '@campusbid/shared';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import {
   LISTING_CATEGORIES,
   LISTING_CONDITIONS,
@@ -51,7 +52,22 @@ function paiseField(value: string, label: string): number {
 
 export function CreateAuctionPage() {
   const navigate = useNavigate();
-  const [form, setForm] = useState<AuctionFormState>(createInitialForm);
+  const location = useLocation();
+  const [form, setForm] = useState<AuctionFormState>(() => {
+    const initial = createInitialForm();
+    const source = myAuctionSchema.safeParse(location.state?.template);
+    if (!source.success) return initial;
+    const { title, category, condition, description } = source.data.listing;
+    return {
+      ...initial,
+      title,
+      category,
+      condition,
+      description,
+      startPriceRupees: (source.data.startPricePaise / 100).toFixed(2),
+      minIncrementRupees: (source.data.minIncrementPaise / 100).toFixed(2),
+    };
+  });
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [uploadError, setUploadError] = useState('');
   const [requestError, setRequestError] = useState('');

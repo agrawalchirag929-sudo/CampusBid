@@ -618,6 +618,65 @@ export class AuctionsService {
     });
   }
 
+  async rating(auth: AuthContext, auctionId: string, score?: number) {
+    const auction = await this.Auction.findOne(
+      collegeScopedFilter<AuctionFields>(auth, {
+        _id: new Types.ObjectId(auctionId),
+        status: 'paid',
+        handoverConfirmedAt: { $ne: null },
+      }),
+    )
+      .lean()
+      .exec();
+    if (!auction?.winnerBidId) throw new ScopedResourceNotFoundError();
+    const winner = await this.Bid.findOne(
+      collegeScopedFilter<BidFields>(auth, {
+        _id: auction.winnerBidId,
+        auctionId: auction._id,
+      }),
+    )
+      .lean()
+      .exec();
+    if (!winner || winner.bidderId.equals(auction.sellerId))
+      throw new ScopedResourceNotFoundError();
+    const seller = auction.sellerId.toString() === auth.userId;
+    if (!seller && winner.bidderId.toString() !== auth.userId)
+      throw new ScopedResourceNotFoundError();
+    assertRole(auth.roles, seller ? 'SELLER' : 'BUYER');
+    const recipient = seller ? winner.bidderId : auction.sellerId;
+    const ratings = this.connection.collection<{
+      _id: string;
+      score: number;
+      recipient: Types.ObjectId;
+      createdAt: Date;
+    }>('exchange_ratings');
+    const key = (user: string) => auction._id.toString() + ':' + user;
+    const _id = key(auth.userId);
+    // MongoDB's unique _id makes the first submission final even on simultaneous requests.
+    if (score !== undefined) {
+      try {
+        await ratings.insertOne({
+          _id,
+          recipient,
+          score,
+          createdAt: new Date(),
+        });
+      } catch (error) {
+        if (!(
+          error instanceof Error &&
+          'code' in error &&
+          error.code === 11000
+        ))
+          throw error;
+      }
+    }
+    const given = await ratings.findOne({ _id });
+    const received = given
+      ? await ratings.findOne({ _id: key(recipient.toString()) })
+      : null;
+    return { given: given?.score ?? null, received: received?.score ?? null };
+  }
+
   async confirmHandover(
     auth: AuthContext,
     auctionId: string,

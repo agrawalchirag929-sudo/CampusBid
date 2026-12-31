@@ -1,0 +1,362 @@
+.market {
+  --bg: #fffaf2;
+  --fg: #211e1b;
+  --accent: #a22d18;
+  --border: #d8cfc2;
+  --sub: #665c53;
+  --tile: #eee7da;
+  color: var(--fg);
+  background: var(--bg);
+  font-family: Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.dark .market {
+  --bg: #191817;
+  --fg: #fff6e9;
+  --accent: #ff987d;
+  --border: #48423c;
+  --sub: #cdc2b6;
+  --tile: #312e2b;
+  color-scheme: dark;
+}
+.dark .market .campus-card {
+  background: #272522;
+  border-color: var(--border);
+}
+.dark .market .text-clay {
+  color: var(--accent);
+}
+.market button {
+  cursor: pointer;
+}
+.wrap {
+  width: min(94%, 1400px);
+  margin-inline: auto;
+}
+.mast {
+  border-bottom: 1px solid var(--border);
+}
+.mastrow,
+.mastrow form,
+.campus,
+.cats,
+.foot,
+.shelfhead,
+.dock {
+  display: flex;
+  align-items: center;
+}
+.mastrow {
+  gap: clamp(12px, 1.8vw, 32px);
+  padding-block: 16px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wordmark,
+.banner h1,
+.shelf h2,
+.missing {
+  font:
+    bold clamp(30px, 3vw, 48px)/1.08 Georgia,
+    serif;
+  letter-spacing: -0.045em;
+}
+.wordmark,
+.cats [aria-current],
+.mastrow a:hover,
+.shelfhead a:hover,
+.dock a:hover,
+.mode:hover,
+.hint a,
+.meta span {
+  color: var(--accent);
+}
+.campus {
+  gap: 4px;
+  font-size: 14px;
+}
+.mastrow form {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  flex: 1;
+  min-width: 120px;
+}
+.mastrow form:focus-within {
+  border-color: var(--accent);
+}
+.mastrow input {
+  width: 100%;
+  min-width: 0;
+  padding-right: 12px;
+  font-weight: 400;
+  font-size: 16px;
+  outline: none;
+}
+.mastrow input::placeholder {
+  color: var(--sub);
+}
+.mode,
+.mastrow form button,
+.save {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+}
+.mastrow .action,
+.mastrow .action:hover {
+  background: var(--accent);
+  color: var(--bg);
+  padding: 9px 22px;
+  border-radius: 7px;
+}
+.cats {
+  gap: clamp(22px, 3.3vw, 65px);
+  overflow: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 500;
+}
+.cats a {
+  padding: 13px 0;
+  border-bottom: 2px solid transparent;
+}
+.cats a::first-letter,
+.shelf h2::first-letter,
+.meta::first-letter {
+  text-transform: uppercase;
+}
+.cats a:hover,
+.cats a[aria-current] {
+  border-color: var(--accent);
+}
+.store {
+  flex: 1;
+}
+.banner {
+  background:
+    linear-gradient(90deg, #100d0999, transparent 66%),
+    url(/campus.webp) center 44% / cover;
+  color: white;
+  display: grid;
+  align-items: center;
+  height: clamp(230px, 21vw, 410px);
+}
+.banner h1 {
+  font-size: clamp(46px, 5vw, 84px);
+  margin-bottom: 20px;
+}
+.banner a {
+  font-size: clamp(16px, 1.5vw, 24px);
+  border-bottom: 1px solid;
+  padding-bottom: 4px;
+}
+.shelf {
+  margin-block: 32px 50px;
+}
+.shelfhead,
+.foot {
+  justify-content: space-between;
+  gap: 10px;
+}
+.shelfhead a {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.shelf h2 {
+  overflow-wrap: anywhere;
+}
+.hint {
+  font-size: 14px;
+  color: var(--sub);
+  margin-top: 8px;
+}
+.hint a:hover {
+  text-decoration: underline;
+}
+.lots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px 20px;
+  margin-top: 20px;
+}
+.lot {
+  position: relative;
+}
+.lot a {
+  display: block;
+}
+.lot img,
+.example,
+.missing {
+  width: 100%;
+  aspect-ratio: 1.42;
+  object-fit: cover;
+  border-radius: 8px;
+  background-color: var(--tile);
+}
+.example {
+  background-image: url(/examples.webp);
+  background-size: 201% 201%;
+}
+.missing {
+  display: grid;
+  align-content: center;
+  text-align: center;
+  color: var(--sub);
+  font-size: clamp(18px, 2vw, 32px);
+  text-transform: capitalize;
+}
+.missing small {
+  font: 13px Arial;
+  letter-spacing: 0;
+  text-transform: none;
+  margin-top: 7px;
+}
+.save {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border-radius: 50%;
+  background: #fffaf2ed;
+  color: #322921;
+}
+.save[aria-pressed='true'],
+.save:hover {
+  color: #b32b17;
+}
+.lot h3 {
+  margin: 11px 0 3px;
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.lot a:hover h3 {
+  text-decoration: underline;
+}
+.lot strong {
+  font-size: 23px;
+  letter-spacing: -0.03em;
+}
+.meta {
+  color: var(--sub);
+  font-size: 15px;
+}
+.foot {
+  padding: 22px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  color: var(--sub);
+}
+.dock {
+  display: none;
+}
+@media (max-width: 960px) {
+  .mastrow .wide {
+    display: none;
+  }
+  .dock {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    inset-inline: 0;
+    justify-content: space-around;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    z-index: 10;
+    padding: 9px 0 calc(8px + env(safe-area-inset-bottom));
+  }
+  .dock a {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    font-size: 12px;
+    min-width: 48px;
+  }
+  .market {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  .lots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .wrap {
+    width: 92%;
+  }
+  .mastrow {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 7px 0 0;
+    font-size: 13px;
+  }
+  .mast {
+    border: 0;
+  }
+  .wordmark {
+    margin-right: auto;
+    font-size: clamp(23px, 6.7vw, 30px);
+  }
+  .campus {
+    font-size: 12px;
+  }
+  .campus svg {
+    display: none;
+  }
+  .mastrow form {
+    order: 5;
+    flex: 0 0 100%;
+  }
+  .cats {
+    font-size: 14px;
+  }
+  .cats a {
+    padding: 10px 0;
+  }
+  .banner {
+    height: clamp(150px, 40vw, 220px);
+    background-position: 60% center;
+  }
+  .banner h1 {
+    font-size: clamp(31px, 8vw, 44px);
+    max-width: 42%;
+    margin-bottom: 10px;
+  }
+  .banner a {
+    font-size: 14px;
+  }
+  .shelf {
+    margin-block: 21px 30px;
+  }
+  .shelf h2 {
+    font-size: 28px;
+  }
+  .shelfhead a,
+  .hint {
+    font-size: 13px;
+  }
+  .lots {
+    gap: 19px 12px;
+    margin-top: 15px;
+  }
+  .lot h3 {
+    font-size: 15px;
+    margin: 8px 0 2px;
+  }
+  .lot strong {
+    font-size: 19px;
+  }
+  .meta {
+    font-size: 13px;
+  }
+  .save {
+    top: 3px;
+    right: 3px;
+    transform: scale(0.85);
+  }
+}

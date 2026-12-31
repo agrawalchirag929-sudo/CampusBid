@@ -349,6 +349,41 @@ describe('seller handover confirmation', () => {
     expect(auction?.status).toBe('ended');
   });
 
+  it('allows one blind rating per participant only after handover', async () => {
+    const f = await createHandoverFixture();
+    const path = '/auctions/' + f.auctionId.toString() + '/rating';
+    const buyer =
+      'Bearer ' + (await token(f.winnerId, f.sellerCollegeId, ['BUYER']));
+    const seller =
+      'Bearer ' + (await token(f.sellerId, f.sellerCollegeId, ['SELLER']));
+    const loser =
+      'Bearer ' +
+      (await token(f.previousBidderId, f.sellerCollegeId, ['BUYER']));
+    const rate = (who: string, score: number) =>
+      request(api).post(path).set('Authorization', who).send({ score });
+    await rate(buyer, 5).expect(404);
+    await handoverRequest(f, f.sellerId, f.sellerCollegeId, f.code, 200);
+    await rate(loser, 3).expect(404);
+    await rate(seller, 6).expect(400);
+    const pair = await Promise.all([
+      rate(buyer, 4).expect(200),
+      rate(buyer, 5).expect(200),
+    ]);
+    expect(pair[0]?.body).toEqual(pair[1]?.body);
+    await request(api)
+      .get(path)
+      .set('Authorization', seller)
+      .expect(200, { given: null, received: null });
+    await rate(seller, 3).expect(200, {
+      given: 3,
+      received: (pair[0]?.body as { given: number }).given,
+    });
+    await rate(buyer, 1).expect(200, {
+      given: (pair[0]?.body as { given: number }).given,
+      received: 3,
+    });
+  });
+
   it('marks an auction paid once under concurrent valid confirmations', async () => {
     const fixture = await createHandoverFixture();
     const responses = await Promise.all([

@@ -69,3 +69,22 @@ pnpm lint
 pnpm typecheck
 pnpm test
 ```
+
+## Joining from another institution
+
+Anyone can request an institution on the signup screen. A request only adds a domain to the review queue. Before approval, independently verify the institution name and exact student email domains with its official directory or IT office. Never approve shared public email providers. With the API environment configured, run these commands from apps/api, replacing the example with verified values.
+
+```sh
+pnpm institutions list
+pnpm institutions approve example "Example Institute" students.example.edu
+```
+
+Pass additional verified domains for the same institution as extra arguments on that command. Approval creates a new institution. Students can then sign up and verify their email. Listings stay within that institution.
+
+## Dashboard
+
+One verified account can buy and sell. Searches are saved per account in the current browser. List similar starts a new draft with fresh photos and dates required. Sales value counts confirmed handovers and does not track bank settlements.
+
+Dashboard Overview also shows Campus finds and the four soonest-ending active auctions for the signed-in institution.
+
+After a confirmed handover, open Dashboard → Exchanges to rate the other participant from 1 to 5. Each participant can submit once. Both scores become visible to the pair after both submit. Ratings are private and do not affect public profiles.

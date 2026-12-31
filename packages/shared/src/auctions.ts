@@ -182,3 +182,13 @@ export type CancelAuctionResponse = z.infer<typeof cancelAuctionResponseSchema>;
 
 export const apiErrorResponseSchema = z.object({ error: z.string() }).strict();
 export type ApiErrorResponse = z.infer<typeof apiErrorResponseSchema>;
+
+export const ratingInputSchema = z
+  .object({ score: z.number().int().min(1).max(5) })
+  .strict();
+export const ratingResultSchema = z
+  .object({
+    given: ratingInputSchema.shape.score.nullable(),
+    received: ratingInputSchema.shape.score.nullable(),
+  })
+  .strict();

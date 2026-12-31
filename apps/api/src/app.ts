@@ -13,6 +13,7 @@ import { AuthService } from './modules/auth/service.js';
 import { createAuthRouter } from './modules/auth/routes.js';
 import { createAuthLimiters } from './modules/auth/rate-limits.js';
 import { createCollegeModel } from './modules/colleges/model.js';
+import { onboarding } from './modules/colleges/onboarding.js';
 import { createListingModel } from './modules/listings/model.js';
 import { AuctionsService } from './modules/auctions/service.js';
 import { createHandoverSecretModel } from './modules/auctions/handover-secret.js';
@@ -97,6 +98,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(express.json({ limit: '64kb' }));
   app.use(cookieParser());
   app.use('/health', createHealthRouter(connection));
+  app.use('/institutions', onboarding(connection));
   app.use(
     '/auth',
     createAuthRouter(

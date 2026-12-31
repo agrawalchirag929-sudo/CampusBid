@@ -1,3 +1,4 @@
+import { ratingInputSchema } from '@campusbid/shared';
 import {
   Router,
   type NextFunction,
@@ -122,6 +123,35 @@ export function createAuctionsRouter(
       next(error);
     }
   });
+
+  const rating: RequestHandler = async (req, res, next) => {
+    const params = objectIdParamsSchema.safeParse(req.params);
+    const body =
+      req.method === 'POST'
+        ? ratingInputSchema.safeParse(req.body as unknown)
+        : undefined;
+    if (!params.success || (body && !body.success)) {
+      res.status(400).json({ error: 'Invalid rating request' });
+      return;
+    }
+    try {
+      res
+        .set('Cache-Control', 'private, no-store')
+        .json(
+          await service.rating(
+            requireAuth(req),
+            params.data.id,
+            body?.data?.score,
+          ),
+        );
+    } catch (error) {
+      next(error);
+    }
+  };
+  router
+    .route('/:id/rating')
+    .get(authenticate, rating)
+    .post(authenticate, rating);
 
   router.post(
     '/:id/handover',
