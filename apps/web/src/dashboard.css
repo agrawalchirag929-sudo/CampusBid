@@ -312,3 +312,19 @@
   padding: 10px;
   border-radius: 8px;
 }
+.moderation article {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.moderation blockquote {
+  background: var(--tile);
+  padding: 12px;
+  margin: 12px 0;
+  white-space: pre-wrap;
+}
+.moderation button:disabled {
+  opacity: 0.5;
+}

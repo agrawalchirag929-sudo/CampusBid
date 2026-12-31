@@ -1,3 +1,4 @@
+import { resolveReportSchema } from '@campusbid/shared';
 import { rateLimit } from 'express-rate-limit';
 import { chatActionSchema, ratingInputSchema } from '@campusbid/shared';
 import {
@@ -61,6 +62,57 @@ export function createAuctionsRouter(
     }
   });
 
+  router.get('/:id/seller', authenticate, async (req, res, next) => {
+    const params = objectIdParamsSchema.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: 'Invalid auction' });
+      return;
+    }
+    try {
+      res
+        .set('Cache-Control', 'private, no-store')
+        .json(await service.sellerProfile(requireAuth(req), params.data.id));
+    } catch (error) {
+      next(error);
+    }
+  });
+  router.get(
+    '/moderation/reports',
+    authenticate,
+    requireRole('ADMIN'),
+    async (req, res, next) => {
+      try {
+        res
+          .set('Cache-Control', 'private, no-store')
+          .json(await service.reports(requireAuth(req)));
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+  router.post(
+    '/moderation/review',
+    authenticate,
+    requireRole('ADMIN'),
+    async (req, res, next) => {
+      const body = resolveReportSchema.safeParse(req.body as unknown);
+      if (!body.success) {
+        res.status(400).json({ error: 'Invalid report' });
+        return;
+      }
+      try {
+        res.json(
+          await service.resolveReport(
+            requireAuth(req),
+            body.data.auction,
+            body.data.id,
+          ),
+        );
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
   router.get('/:id', authenticate, async (request, response, next) => {
     const parsed = objectIdParamsSchema.safeParse(request.params);
     if (!parsed.success) {

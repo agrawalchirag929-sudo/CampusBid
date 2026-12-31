@@ -224,3 +224,32 @@ export const threadSchema = z.array(
     .strict(),
 );
 export const unreadSchema = z.array(z.string());
+
+export const sellerProfileSchema = z
+  .object({
+    name: z.string(),
+    verified: z.boolean(),
+    joined: z.string().datetime(),
+    sales: z.number().int().nonnegative(),
+  })
+  .strict();
+export const reportsSchema = z.array(
+  z
+    .object({
+      auction: z.string(),
+      id: z.string().uuid(),
+      text: z.string(),
+      sentAt: z.string().datetime(),
+      sender: z.string(),
+      name: z.string(),
+      suspended: z.boolean(),
+      protectedAccount: z.boolean(),
+    })
+    .strict(),
+);
+export const resolveReportSchema = z
+  .object({
+    auction: z.string().regex(/^[a-f0-9]{24}$/),
+    id: z.string().uuid(),
+  })
+  .strict();

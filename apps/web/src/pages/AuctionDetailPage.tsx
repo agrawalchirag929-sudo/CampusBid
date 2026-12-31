@@ -1,3 +1,4 @@
+import { sellerProfile } from '../lib/api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
@@ -49,6 +50,11 @@ function Room({ id }: { id: string }) {
   const currentRealtimeState =
     realtime.state?.snapshot.id === id ? realtime.state : null;
   const snapshot = currentRealtimeState?.snapshot;
+  const profile = useQuery({
+    queryKey: ['seller-profile', user?.id, id],
+    queryFn: () => sellerProfile(id),
+    enabled: !!snapshot && !!user,
+  });
   const selling = roles.includes('SELLER');
   const inventory = useQuery({
     queryKey: ['me', 'auctions', user?.id],
@@ -271,6 +277,29 @@ function Room({ id }: { id: string }) {
           <p className="seller">
             Listed by <strong>{snapshot.sellerName}</strong>
           </p>
+          {profile.data && (
+            <details className="sellerHistory">
+              <summary>
+                Seller profile · {profile.data.sales} confirmed{' '}
+                {profile.data.sales === 1 ? 'sale' : 'sales'}
+              </summary>
+              {profile.data.verified && (
+                <strong className="verifiedCampus">
+                  ✓ Campus email verified
+                </strong>
+              )}
+              <p>
+                Member since{' '}
+                {new Date(profile.data.joined).toLocaleDateString('en-IN', {
+                  month: 'long',
+                  year: 'numeric',
+                })}
+              </p>
+              <small>
+                Only confirmed handovers count. Ratings stay private.
+              </small>
+            </details>
+          )}
           <p className="description">{listing.description}</p>
         </article>
         <div className="desk">

@@ -531,6 +531,19 @@ describe('authentication and college-scoped API', () => {
     });
     const adminLogin = await login(admin.email).expect(200);
     const adminAccess = adminLogin.body.accessToken as string;
+    await request(api)
+      .post('/admin/users/' + admin._id.toString() + '/ban')
+      .set('Authorization', 'Bearer ' + adminAccess)
+      .expect(404);
+    const peer = await createUser({
+      email: email('peer-admin'),
+      collegeId: collegeA,
+      roles: ['ADMIN'],
+    });
+    await request(api)
+      .post('/admin/users/' + peer._id.toString() + '/ban')
+      .set('Authorization', 'Bearer ' + adminAccess)
+      .expect(404);
     const sameCollegeLogin = await login(sameCollege.email).expect(200);
     const sameCollegeRefresh = cookieFrom(sameCollegeLogin);
 

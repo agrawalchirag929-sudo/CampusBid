@@ -1,8 +1,8 @@
+import { Moderation } from '../components/Moderation';
 import { ExchangeChat, useInbox } from '../components/ExchangeChat';
 import { Market } from './HomePage';
 import { useSearchParams } from 'react-router';
 import { bestBids, bidStatus, searches } from '../lib/dashboard';
-import '../dashboard.css';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -29,7 +29,12 @@ function ExchangeRating({
   const client = useQueryClient();
   const key = ['exchange-rating', uid, id];
   const [score, setScore] = useState('');
-  const rating = useQuery({ queryKey: key, queryFn: () => exchangeRating(id) });
+  const rating = useQuery({
+    queryKey: key,
+    queryFn: () => exchangeRating(id),
+    refetchInterval: (q) =>
+      q.state.data?.given && !q.state.data.received ? 30000 : false,
+  });
   const send = useMutation({
     mutationFn: (value: number) => exchangeRating(id, value),
     onSuccess: (data) => client.setQueryData(key, data),
@@ -233,6 +238,7 @@ export function MePage() {
     'Searches',
     'Insights',
     'Profile',
+    ...(roles.includes('ADMIN') ? ['Moderation'] : []),
   ];
   const tab = menu.find((t) => t === params.get('view')) ?? 'Overview';
   const overview = tab === 'Overview';
@@ -529,11 +535,24 @@ export function MePage() {
                 </small>
               </section>
             )}
+            {tab === 'Moderation' && roles.includes('ADMIN') && (
+              <Moderation uid={user.id} />
+            )}
             {tab === 'Profile' && (
               <section id="roles">
                 <h2>{user.name}</h2>
                 <p>{user.email}</p>
                 <p>{roles.join(' · ')}</p>
+                {user.emailVerifiedAt && (
+                  <strong className="verifiedCampus">
+                    ✓ Campus email verified
+                  </strong>
+                )}
+                <h3>Confirmed exchanges</h3>
+                <p>
+                  {bought.length} collected as a buyer · {sales.length} handed
+                  over as a seller
+                </p>
                 <p>
                   Member since {new Date(user.createdAt).toLocaleDateString()}
                 </p>

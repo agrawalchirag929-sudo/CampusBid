@@ -95,4 +95,10 @@ After an auction ends, the winning bidder and seller can open Dashboard → Exch
 
 Socket.IO signals a change to each participant’s dashboard. The authenticated API returns the conversation. Open chats also refresh every eight seconds and unread indicators every fifteen seconds, including across API instances. Set VITE_SOCKET_URL for a separate realtime host.
 
-Report flags a received message in MongoDB for manual review. Operators can locate reports in exchange_threads by filtering for `{"messages.reported":true}`. There is no automated moderation or moderator dashboard yet.
+Report flags a received message for campus administrators. It does not expose the surrounding conversation.
+
+## Trust and moderation
+
+On an auction, expand Seller profile for the campus email verification badge, join month and number of confirmed handovers. Verification means the member verified their institution email. It does not prove current enrolment. Profile shows the signed-in member's own collection and sale counts. Ratings remain visible only to the exchange participants.
+
+Administrators can open Dashboard → Moderation to review the first 50 outstanding flags from their institution. Mark reviewed records the reviewer and date and removes that message from the queue. It does not suspend the sender or delete the message. Suspend access and Restore access are separate actions, also available through Manage members. Administrator accounts are protected from these controls. Suspension revokes refresh sessions and blocks authenticated API access. A connected socket may remain open until token expiry.

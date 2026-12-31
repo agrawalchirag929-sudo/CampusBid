@@ -86,6 +86,8 @@ export class UserService {
     status: UserStatus,
   ): Promise<SafeUser> {
     assertRole(auth.roles, 'ADMIN');
+    if (status === 'banned' && auth.userId === userId.toLowerCase())
+      throw new ScopedResourceNotFoundError();
     const session = await this.connection.startSession();
     let updated: (UserFields & { _id: Types.ObjectId }) | null = null;
     try {
@@ -108,6 +110,7 @@ export class UserService {
           .findOneAndUpdate(
             collegeScopedFilter<UserFields>(auth, {
               _id: new Types.ObjectId(userId),
+              roles: { $ne: 'ADMIN' },
             }),
             { $set: { status } },
             { returnDocument: 'after', runValidators: true, session },

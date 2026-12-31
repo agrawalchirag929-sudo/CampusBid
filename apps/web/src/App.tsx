@@ -1,15 +1,30 @@
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { SiteLayout } from './components/SiteLayout';
 import { HomePage } from './pages/HomePage';
-import { AuctionBrowsePage } from './pages/AuctionBrowsePage';
-import { AuctionDetailPage } from './pages/AuctionDetailPage';
-import { CreateAuctionPage } from './pages/CreateAuctionPage';
 import { LoginPage } from './pages/LoginPage';
-import { MePage } from './pages/MePage';
 import { SignupPage } from './pages/SignupPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
 
+const AuctionDetailPage = lazy(() =>
+  import('./pages/AuctionDetailPage').then((m) => ({
+    default: m.AuctionDetailPage,
+  })),
+);
+const CreateAuctionPage = lazy(() =>
+  import('./pages/CreateAuctionPage').then((m) => ({
+    default: m.CreateAuctionPage,
+  })),
+);
+const MePage = lazy(() =>
+  import('./pages/MePage').then((m) => ({ default: m.MePage })),
+);
+const AuctionBrowsePage = lazy(() =>
+  import('./pages/AuctionBrowsePage').then((m) => ({
+    default: m.AuctionBrowsePage,
+  })),
+);
 const router = createBrowserRouter([
   {
     path: '/',
@@ -20,7 +35,9 @@ const router = createBrowserRouter([
         path: 'auctions',
         element: (
           <ProtectedRoute>
-            <AuctionBrowsePage />
+            <Suspense fallback={<p role="status">Loading…</p>}>
+              <AuctionBrowsePage />
+            </Suspense>
           </ProtectedRoute>
         ),
       },
@@ -28,7 +45,9 @@ const router = createBrowserRouter([
         path: 'auctions/new',
         element: (
           <ProtectedRoute requiredRole="SELLER">
-            <CreateAuctionPage />
+            <Suspense fallback={<p role="status">Loading…</p>}>
+              <CreateAuctionPage />
+            </Suspense>
           </ProtectedRoute>
         ),
       },
@@ -36,7 +55,9 @@ const router = createBrowserRouter([
         path: 'auctions/:id',
         element: (
           <ProtectedRoute>
-            <AuctionDetailPage />
+            <Suspense fallback={<p role="status">Loading…</p>}>
+              <AuctionDetailPage />
+            </Suspense>
           </ProtectedRoute>
         ),
       },
@@ -47,7 +68,9 @@ const router = createBrowserRouter([
         path: 'me',
         element: (
           <ProtectedRoute>
-            <MePage />
+            <Suspense fallback={<p role="status">Loading…</p>}>
+              <MePage />
+            </Suspense>
           </ProtectedRoute>
         ),
       },

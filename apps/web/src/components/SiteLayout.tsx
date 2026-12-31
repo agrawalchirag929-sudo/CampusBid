@@ -1,5 +1,6 @@
 import { Icon } from './MarketIcon';
 import '../market.css';
+import '../dashboard.css';
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';

@@ -666,8 +666,121 @@ export class AuctionsService {
         sentAt: Date;
         read: boolean;
         reported: boolean;
+        reviewedAt?: Date;
+        reviewedBy?: string;
       }[];
     }>('exchange_threads');
+  }
+
+  async sellerProfile(auth: AuthContext, id: string) {
+    const auction = await this.Auction.findOne(
+      collegeScopedFilter<AuctionFields>(auth, { _id: new Types.ObjectId(id) }),
+    )
+      .lean()
+      .exec();
+    if (!auction) throw new ScopedResourceNotFoundError();
+    const [seller, sales] = await Promise.all([
+      this.User.findOne(
+        collegeScopedFilter<UserFields>(auth, { _id: auction.sellerId }),
+      )
+        .select('name createdAt emailVerifiedAt status')
+        .lean()
+        .exec(),
+      this.Auction.countDocuments(
+        collegeScopedFilter<AuctionFields>(auth, {
+          sellerId: auction.sellerId,
+          status: 'paid',
+          handoverConfirmedAt: { $ne: null },
+        }),
+      ).exec(),
+    ]);
+    if (!seller) throw new ScopedResourceNotFoundError();
+    return {
+      name: seller.name,
+      joined: seller.createdAt.toISOString(),
+      verified: !!seller.emailVerifiedAt && seller.status === 'active',
+      sales,
+    };
+  }
+
+  async reports(auth: AuthContext) {
+    assertRole(auth.roles, 'ADMIN');
+    const flags = await this.threads()
+      .aggregate<{
+        auction: string;
+        id: string;
+        text: string;
+        sentAt: Date;
+        sender: string;
+      }>([
+        {
+          $match: {
+            college: auth.collegeId,
+            messages: {
+              $elemMatch: { reported: true, reviewedAt: { $exists: false } },
+            },
+          },
+        },
+        { $unwind: '$messages' },
+        {
+          $match: {
+            'messages.reported': true,
+            'messages.reviewedAt': { $exists: false },
+          },
+        },
+        { $sort: { 'messages.sentAt': 1, _id: 1 } },
+        { $limit: 50 },
+        {
+          $project: {
+            _id: 0,
+            auction: '$_id',
+            id: '$messages.id',
+            text: '$messages.text',
+            sentAt: '$messages.sentAt',
+            sender: '$messages.sender',
+          },
+        },
+      ])
+      .toArray();
+    const people = await this.User.find(
+      collegeScopedFilter<UserFields>(auth, {
+        _id: { $in: flags.map((f) => new Types.ObjectId(f.sender)) },
+      }),
+    )
+      .select('name status roles')
+      .lean()
+      .exec();
+    const byId = new Map(people.map((u) => [u._id.toString(), u]));
+    return flags.map((f) => {
+      const user = byId.get(f.sender);
+      return {
+        ...f,
+        name: user?.name ?? 'Unavailable account',
+        suspended: user?.status === 'banned',
+        protectedAccount: !user || user.roles.includes('ADMIN'),
+      };
+    });
+  }
+
+  async resolveReport(auth: AuthContext, auction: string, id: string) {
+    assertRole(auth.roles, 'ADMIN');
+    const result = await this.threads().updateOne(
+      {
+        _id: auction,
+        college: auth.collegeId,
+        messages: {
+          $elemMatch: { id, reported: true, reviewedAt: { $exists: false } },
+        },
+      },
+      {
+        $set: {
+          'messages.$.reviewedAt': new Date(),
+          'messages.$.reviewedBy': auth.userId,
+        },
+      },
+    );
+    if (!result.matchedCount) throw new ScopedResourceNotFoundError();
+    return { message: 'Report reviewed' };
   }
 
   async unread(auth: AuthContext) {

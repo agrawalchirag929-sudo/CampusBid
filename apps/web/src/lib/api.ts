@@ -1,3 +1,8 @@
+import {
+  memberPageSchema,
+  reportsSchema,
+  sellerProfileSchema,
+} from '@campusbid/shared';
 import { threadSchema, unreadSchema, type ChatAction } from '@campusbid/shared';
 import { ratingResultSchema } from '@campusbid/shared';
 import {
@@ -404,3 +409,24 @@ export function chat(id: string, body?: ChatAction) {
 export function unreadThreads() {
   return requestJson('/me/unread', unreadSchema);
 }
+
+export const sellerProfile = (id: string) =>
+  requestJson(
+    '/auctions/' + encodeURIComponent(id) + '/seller',
+    sellerProfileSchema,
+  );
+export const reports = () =>
+  requestJson('/auctions/moderation/reports', reportsSchema);
+export const resolveReport = (auction: string, id: string) =>
+  requestJson('/auctions/moderation/review', messageResponseSchema, {
+    method: 'POST',
+    body: { auction, id },
+  });
+export const members = (page: number) =>
+  requestJson('/admin/users?page=' + page + '&pageSize=15', memberPageSchema);
+export const changeStatus = (id: string, suspend: boolean) =>
+  requestJson(
+    '/admin/users/' + encodeURIComponent(id) + (suspend ? '/ban' : '/unban'),
+    meResponseSchema,
+    { method: 'POST', body: {} },
+  );
